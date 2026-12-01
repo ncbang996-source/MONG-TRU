@@ -28,12 +28,12 @@ P = {
     "err": "#F48771",
     "warn": "#E2C08D",
     "ok": "#89D185",
-    "stage": "#FFFFFF",
+    "stage": "#6B6B6B",     # nền vùng xem: xám trung bình -> trang giấy trắng nổi rõ
 }
 
 WIN = sys.platform == "win32"
 FONT = "Segoe UI" if WIN else "DejaVu Sans"
-MONO = "Consolas" if WIN else "DejaVu Sans Mono"
+MONO = FONT             # chữ ô số liệu: cùng font giao diện (người dùng chọn giữ font cũ)
 FS = 10 if WIN else 9
 
 
@@ -98,7 +98,7 @@ def style(root):
     for nm in ("TCombobox", "Cell.TCombobox"):
         st.configure(nm, fieldbackground=P["cell"], foreground=P["text"], background=P["bg2"],
                      bordercolor=P["line"], lightcolor=P["cell"], darkcolor=P["cell"], arrowcolor=P["muted"],
-                     padding=(6, 3), insertcolor=P["text"])
+                     padding=(4, 1) if nm.startswith("Cell") else (6, 3), insertcolor=P["text"])
         st.map(nm, fieldbackground=[("readonly", P["cell"])], foreground=[("readonly", P["text"])],
                bordercolor=[("focus", P["accent"])], arrowcolor=[("active", P["accent_h"])],
                selectbackground=[("readonly", P["cell"])], selectforeground=[("readonly", P["text"])])
@@ -118,7 +118,7 @@ def style(root):
                  bordercolor=P["line"], lightcolor=P["head"], darkcolor=P["head"])
     st.map("Treeview.Heading", background=[("active", P["bg3"])])
     st.configure("Nav.Treeview", background=P["bg"], fieldbackground=P["bg"], bordercolor=P["bg"],
-                 rowheight=int(FS * 3.2), font=font(1))
+                 rowheight=int(FS * 2.7), font=font(), indent=12)
     st.layout("Nav.Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
     st.configure("TProgressbar", background=P["accent"], troughcolor=P["cell"], bordercolor=P["line"])
     return f, fb
@@ -145,19 +145,24 @@ def clickable(widgets, cmd):
 
 # ---------------------------------------------------------------------------
 class Ribbon(tk.Frame):
-    """Ribbon: hàng tab (bước quy trình) + thân chứa các nhóm lệnh; vùng lệnh chính cố định bên trái thân."""
+    """Ribbon gọn 2 hàng: hàng tab (tên app, các bước quy trình, trạng thái) + 1 hàng lệnh; lệnh chính cố định bên
+    trái hàng lệnh. Giữ chiều cao nhỏ để vùng xem bản vẽ được rộng."""
 
     def __init__(self, master, on_tab=None):
         super().__init__(master, background=P["bg2"])
         self.on_tab = on_tab
         self.head = tk.Frame(self, background=P["bg0"])
         self.head.pack(side="top", fill="x")
-        self.body = tk.Frame(self, background=P["bg2"], height=112)
+        self.brand = tk.Frame(self.head, background=P["bg0"])        # tên app (trái)
+        self.brand.pack(side="left")
+        self.right = tk.Frame(self.head, background=P["bg0"])        # trạng thái, phiên bản (phải)
+        self.right.pack(side="right")
+        self.body = tk.Frame(self, background=P["bg2"], height=46)
         self.body.pack(side="top", fill="x")
         self.body.pack_propagate(False)
         self.fixed = tk.Frame(self.body, background=P["bg2"])           # lệnh chính (luôn thấy)
-        self.fixed.pack(side="left", fill="y", padx=(10, 0))
-        tk.Frame(self.body, background=P["line"], width=1).pack(side="left", fill="y", pady=10, padx=(12, 4))
+        self.fixed.pack(side="left", fill="y", padx=(8, 0), pady=5)
+        tk.Frame(self.body, background=P["line"], width=1).pack(side="left", fill="y", pady=8, padx=(10, 2))
         self.host = tk.Frame(self.body, background=P["bg2"])
         self.host.pack(side="left", fill="both", expand=True)
         tk.Frame(self, background=P["line"], height=1).pack(side="top", fill="x")
@@ -166,11 +171,11 @@ class Ribbon(tk.Frame):
     def add_tab(self, title, step=None):
         i = len(self.tabs)
         if i:
-            tk.Label(self.head, text="›", background=P["bg0"], foreground=P["dim"], font=font(2)).pack(side="left")
+            tk.Label(self.head, text="›", background=P["bg0"], foreground=P["dim"], font=font(1)).pack(side="left")
         fr = tk.Frame(self.head, background=P["bg0"])
-        fr.pack(side="left", padx=(12 if i == 0 else 2, 2))
+        fr.pack(side="left", padx=(16 if i == 0 else 2, 2))
         row = tk.Frame(fr, background=P["bg0"])
-        row.pack(side="top", padx=10, pady=(6, 4))
+        row.pack(side="top", padx=8, pady=(4, 2))
         num = tk.Label(row, text=str(step or i + 1), background=P["bg2"], foreground=P["muted"], width=2,
                        font=font(-1, True))
         num.pack(side="left", padx=(0, 6))
@@ -204,79 +209,56 @@ class Ribbon(tk.Frame):
 class RibbonPage:
     def __init__(self, frame):
         self.frame = frame
+        self.n = 0
 
     def group(self, title):
+        """Nhóm lệnh trên 1 hàng; các nhóm cách nhau bằng vạch đứng (tên nhóm hiện khi rê chuột vào vạch)."""
+        if self.n:
+            tk.Frame(self.frame, background=P["line"], width=1).pack(side="left", fill="y", pady=9, padx=4)
+        self.n += 1
         g = tk.Frame(self.frame, background=P["bg2"])
-        g.pack(side="left", fill="y", padx=(10, 6))
-        content = tk.Frame(g, background=P["bg2"])
-        content.pack(side="top", fill="both", expand=True, pady=(8, 0))
-        tk.Label(g, text=title, background=P["bg2"], foreground=P["dim"], font=font(-1)).pack(side="bottom",
-                                                                                                pady=(0, 4))
-        tk.Frame(self.frame, background=P["line"], width=1).pack(side="left", fill="y", pady=12)
-        return Group(content)
+        g.pack(side="left", fill="y", padx=(4, 4))
+        g.title = title
+        return Group(g)
 
 
 class Group:
     def __init__(self, frame):
         self.frame = frame
-        self._col = None
+
+    def _add(self, w, tip, tipcls):
+        w.pack(side="left", padx=1, pady=6, fill="y")
+        if tip and tipcls:
+            tipcls(w, *tip)
+        return w
 
     def big(self, text, glyph, cmd, tip=None, tipcls=None):
-        b = BigButton(self.frame, text, glyph, cmd)
-        b.pack(side="left", padx=2, fill="y")
-        if tip and tipcls:
-            tipcls(b, *tip)
-        self._col = None
-        return b
+        return self._add(Button(self.frame, text.replace("\n", " "), glyph, cmd), tip, tipcls)
 
-    def small(self, text, glyph, cmd, tip=None, tipcls=None):
-        """Nút nhỏ xếp thành cột 3 nút."""
-        if self._col is None or len(self._col.winfo_children()) >= 3:
-            self._col = tk.Frame(self.frame, background=P["bg2"])
-            self._col.pack(side="left", fill="y", padx=2)
-        b = SmallButton(self._col, text, glyph, cmd)
-        b.pack(side="top", fill="x")
-        if tip and tipcls:
-            tipcls(b, *tip)
-        return b
+    small = big
 
     def toggle(self, text, var, on="1", off="0", cmd=None, tip=None, tipcls=None):
-        if self._col is None or len(self._col.winfo_children()) >= 3:
-            self._col = tk.Frame(self.frame, background=P["bg2"])
-            self._col.pack(side="left", fill="y", padx=2)
-        t = Toggle(self._col, text, var, on, off, cmd)
-        t.pack(side="top", fill="x", pady=1)
-        if tip and tipcls:
-            tipcls(t, *tip)
-        return t
+        return self._add(Toggle(self.frame, text, var, on, off, cmd), tip, tipcls)
 
 
-class BigButton(tk.Frame):
-    """Nút lớn ribbon: biểu tượng trên, chữ dưới."""
+class Button(tk.Frame):
+    """Nút ribbon 1 hàng: biểu tượng trái, chữ phải. primary: nút lệnh chính (nền màu nhấn)."""
 
     def __init__(self, master, text, glyph, cmd, primary=False):
         bg = P["accent"] if primary else P["bg2"]
         hov = P["accent_h"] if primary else P["bg3"]
-        super().__init__(master, background=bg, padx=10 if primary else 6, pady=4)
+        super().__init__(master, background=bg, padx=14 if primary else 7)
         self.g = tk.Label(self, text=glyph, background=bg, foreground="#FFFFFF" if primary else P["accent_h"],
-                          font=font(10 if primary else 7))
-        self.g.pack(side="top")
+                          font=font(3 if primary else 2))
+        self.g.pack(side="left")
         self.t = tk.Label(self, text=text, background=bg, foreground="#FFFFFF" if primary else P["text"],
-                          font=font(1 if primary else 0, primary), justify="center")
-        self.t.pack(side="top")
+                          font=font(0, primary))
+        self.t.pack(side="left", padx=(5, 0))
         hover(self, bg, hov, (self.g, self.t))
         clickable((self, self.g, self.t), cmd)
 
 
-class SmallButton(tk.Frame):
-    def __init__(self, master, text, glyph, cmd):
-        super().__init__(master, background=P["bg2"], padx=6, pady=1)
-        self.g = tk.Label(self, text=glyph, background=P["bg2"], foreground=P["accent_h"], font=font(1), width=2)
-        self.g.pack(side="left")
-        self.t = tk.Label(self, text=text, background=P["bg2"], foreground=P["text"], font=font())
-        self.t.pack(side="left", padx=(2, 4))
-        hover(self, P["bg2"], P["bg3"], (self.g, self.t))
-        clickable((self, self.g, self.t), cmd)
+BigButton = SmallButton = Button
 
 
 class Toggle(tk.Frame):
@@ -284,10 +266,10 @@ class Toggle(tk.Frame):
 
     def __init__(self, master, text, var, on="1", off="0", cmd=None, bg=None):
         bg = bg or P["bg2"]
-        super().__init__(master, background=bg, padx=6, pady=3)
+        super().__init__(master, background=bg, padx=6, pady=1)
         self.var, self.on, self.off, self.cmd = var, on, off, cmd
         self.cv = tk.Canvas(self, width=30, height=16, background=bg, highlightthickness=0)
-        self.cv.pack(side="left")
+        self.cv.pack(side="left", pady=(4, 0))
         self.t = tk.Label(self, text=text, background=bg, foreground=P["text"], font=font())
         self.t.pack(side="left", padx=(6, 2))
         clickable((self, self.cv, self.t), self.flip)
@@ -400,7 +382,7 @@ class SheetGrid(tk.Frame):
         self.cells = []             # ô nhập theo dòng: [[widget hoặc None] * số cột nhập]
         for j, (h, w) in enumerate(zip(heads, widths)):
             tk.Label(self, text=h, background=P["head"], foreground=P["muted"], font=font(-1, True), anchor="w",
-                     padx=10, pady=6).grid(row=0, column=j, sticky="nsew", padx=(0 if j == 0 else 1, 0), pady=(0, 1))
+                     padx=8, pady=2).grid(row=0, column=j, sticky="nsew", padx=(0 if j == 0 else 1, 0), pady=(0, 1))
             self.columnconfigure(j, weight=w)
         self._r = 1
 
@@ -409,7 +391,7 @@ class SheetGrid(tk.Frame):
         r = self._r
         self._r += 1
         bg = P["row"] if r % 2 else P["row2"]
-        lb = tk.Label(self, text=label, background=bg, foreground=P["text"], anchor="w", padx=10, pady=5,
+        lb = tk.Label(self, text=label, background=bg, foreground=P["text"], anchor="w", padx=8, pady=1,
                       font=font())
         lb.grid(row=r, column=0, sticky="nsew", pady=(0, 1))
         widgets, row_cells = [lb], []
@@ -429,7 +411,7 @@ class SheetGrid(tk.Frame):
                                  highlightcolor=P["accent"], selectbackground=P["accent"], justify=justify)
                 self._bind(w, len(self.cells), j - 1)
                 row_cells.append(w)
-            w.grid(row=r, column=j, sticky="nsew", padx=(1, 0), pady=(0, 1), ipady=2)
+            w.grid(row=r, column=j, sticky="nsew", padx=(1, 0), pady=(0, 1))
             widgets.append(w)
         if unit is not None:
             u = tk.Label(self, text=unit, background=bg, foreground=P["muted"], anchor="w", padx=8, font=font(-1))
