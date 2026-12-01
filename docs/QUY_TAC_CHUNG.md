@@ -79,6 +79,10 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
   nhấp để chuyển). Mỗi nhóm là **bảng nhập dạng bảng tính** (`SheetGrid`), dòng thấp (khoảng 22 px), tên nhóm 1
   dòng (mô tả hiện khi rê chuột): sửa tại ô, ↑ ↓ / Enter chuyển dòng, **Ctrl+V dán nhiều dòng / nhiều cột từ Excel**
   vào các ô liên tiếp (bỏ qua dòng ẩn, ô chỉ chọn). Lỗi / cảnh báo số liệu ở khung đỏ / vàng cuối panel.
+  Cột giá trị mục 1 rộng (khoảng 18 ký tự) để đọc đủ mã bản vẽ.
+- **Ẩn từng cột panel trái** (nút ☰ cây điều hướng, ▦ bảng thông số ở đầu panel; tab Xem > Panel thông số): bề rộng
+  panel tự đặt lại theo các cột đang hiện; ẩn cả 2 thì panel còn dải hẹp chỉ có 2 nút. Nhấp nhóm thông số trên cây
+  khi bảng đang ẩn thì hiện lại bảng. Lưu ở settings (`ui`: `nav`, `table`).
 - **Panel phải (xem):** 1 hàng: nút viên thuốc **Bản in (PDF) | Mô hình 3D**, nút viên thuốc chọn tờ, thu phóng,
   "n tờ A3 - tỷ lệ".
 - Thanh trạng thái (màu nhấn): dòng tác giả (luôn hiện), thông báo, file dự án, khung tên đang dùng.

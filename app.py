@@ -270,7 +270,30 @@ class App(tk.Tk):
         self.bind("<Control-o>", lambda e: self.pick_excel())
         self.rb.select(0)
         self._flow(False)
-        self.after(200, self._fit_sash)
+        self.after(200, self._left_cols)
+
+    def _left_cols(self, fit=True):
+        """Hiện các cột đang bật của panel trái và đặt lại bề rộng panel cho vừa."""
+        nav, tab = self.v_nav.get(), self.v_tab.get()
+        for b, v in self._colbtn:
+            b.configure(foreground=P["accent_h"] if v.get() else P["dim"])
+        for w in (self._navf, self._navsep, self._scroll_left):
+            w.pack_forget()
+        if nav:
+            self._navf.pack(side="left", fill="y" if tab else "both", expand=not tab)
+        if nav and tab:
+            self._navsep.pack(side="left", fill="y")
+        if tab:
+            self._scroll_left.pack(side="left", fill="both", expand=True)
+        if tab:
+            self._lhd_info.pack(side="left", fill="x", expand=True, padx=(6, 0))
+            if self.project:
+                self._proj_bar.pack(side="top", fill="x", pady=(5, 0))
+        else:
+            self._lhd_info.pack_forget()
+            self._proj_bar.pack_forget()
+        if fit:
+            self._fit_sash()
 
     def _fit_sash(self):
         """Bề rộng panel thông số: vùng xem còn lại gần đúng tỉ lệ khổ A3 (420 x 297), panel trong LEFT_MIN..LEFT_W px
@@ -280,12 +303,20 @@ class App(tk.Tk):
             W, H = self._pw.winfo_width(), self.pv.winfo_height()
             if W < 200 or H < 100:
                 return
+            nav, tab = self.v_nav.get(), self.v_tab.get()
+            if not tab:                                  # chỉ cây điều hướng / thu hẹp hết
+                self._pw.sashpos(0, NAV_W + 8 if nav else 64)
+                return
             want = int(H * 420 / 297) + 24
-            self._pw.sashpos(0, max(LEFT_MIN, min(LEFT_W, W - want)))
+            lo, hi = LEFT_MIN - (0 if nav else NAV_W), LEFT_W - (0 if nav else NAV_W)
+            self._pw.sashpos(0, max(lo, min(hi, W - want)))
         except tk.TclError:
             pass
 
     def _ribbon(self):
+        ui = self.st.get("ui") or {}                 # cột đang hiện của panel trái (lưu ở settings)
+        self.v_nav = tk.BooleanVar(value=ui.get("nav", True))
+        self.v_tab = tk.BooleanVar(value=ui.get("table", True))
         rb = uk.Ribbon(self, on_tab=lambda i: None)
         rb.pack(side="top", fill="x")
         self.rb = rb
@@ -352,6 +383,11 @@ class App(tk.Tk):
         g = pg.group("Chế độ xem")
         g.big("Bản in", "▯", lambda: self._view(0, True), ("Bản in (PDF)", "Xem trước các tờ bản vẽ A3."), T)
         g.big("Mô hình 3D", "◈", lambda: self._view(1, True), ("Mô hình 3D", "Xem mô hình 3D móng, cốt thép."), T)
+        g = pg.group("Panel thông số")
+        g.toggle("Cây điều hướng", self.v_nav, cmd=self._left_cols, tip=("Cây điều hướng",
+                 "Ẩn / hiện cột cây điều hướng của panel trái."), tipcls=T)
+        g.toggle("Bảng thông số", self.v_tab, cmd=self._left_cols, tip=("Bảng thông số",
+                 "Ẩn / hiện cột bảng thông số. Ẩn cả 2 cột: panel thu thành dải hẹp, vùng xem rộng tối đa."), tipcls=T)
         g = pg.group("Thu phóng")
         g.small("Vừa khung", "⤢", self.zoom_fit)
         g.small("Phóng to", "+", lambda: self.zoom_by(1.25))
@@ -400,10 +436,22 @@ class App(tk.Tk):
         self._lhead = hd
         r = tk.Frame(hd, background=P["bg"])
         r.pack(side="top", fill="x")
-        tk.Label(r, text="THÔNG SỐ", background=P["bg"], foreground=P["muted"],
+        # ẩn / hiện từng cột của panel: cây điều hướng, bảng thông số (ẩn cả 2: thu panel thành dải hẹp)
+        self._colbtn = []
+        for var, g, tt, d in ((self.v_nav, "☰", "Cây điều hướng", "Ẩn / hiện cột cây điều hướng (nhóm thông số, móng của dự án)."),
+                              (self.v_tab, "▦", "Bảng thông số", "Ẩn / hiện cột bảng thông số. Ẩn cả 2 cột: thu panel "
+                                                                "thành dải hẹp, vùng xem bản vẽ rộng tối đa.")):
+            b = tk.Label(r, text=g, width=2, font=uk.font(2), cursor="hand2", background=P["bg"])
+            b.pack(side="left", padx=(0, 2))
+            b.bind("<ButtonRelease-1>", lambda e, v=var: (v.set(not v.get()), self._left_cols()))
+            Tip(b, tt, d)
+            self._colbtn.append((b, var))
+        self._lhd_info = tk.Frame(r, background=P["bg"])
+        self._lhd_info.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        tk.Label(self._lhd_info, text="THÔNG SỐ", background=P["bg"], foreground=P["muted"],
                  font=uk.font(-1, True)).pack(side="left", padx=(0, 8))
-        self.l_xls = tk.Label(r, text="", background=P["bg"], foreground=P["text"], font=uk.font(0, True),
-                              anchor="w")
+        self.l_xls = tk.Label(self._lhd_info, text="", background=P["bg"], foreground=P["text"],
+                              font=uk.font(0, True), anchor="w")
         self.l_xls.pack(side="left", fill="x", expand=True)
         self._project_strip(hd)
         tk.Frame(left, background=P["line"], height=1).pack(side="top", fill="x")
@@ -417,6 +465,7 @@ class App(tk.Tk):
         nav = tk.Frame(body, background=P["bg"], width=NAV_W)
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
+        self._navf = nav
         self.tv_nav = ttk.Treeview(nav, style="Nav.Treeview", show="tree", selectmode="browse")
         self.tv_nav.pack(fill="both", expand=True, padx=(4, 0), pady=6)
         self.tv_nav.column("#0", width=NAV_W - 6)
@@ -424,7 +473,8 @@ class App(tk.Tk):
         self.tv_nav.tag_configure("sec", foreground=P["text"])
         self.tv_nav.tag_configure("file", foreground=P["text"], font=uk.font(-1))
         self.tv_nav.insert("", "end", "g", text="MÓNG", open=True, tags=("root",))
-        tk.Frame(body, background=P["line"], width=1).pack(side="left", fill="y")
+        self._navsep = tk.Frame(body, background=P["line"], width=1)
+        self._navsep.pack(side="left", fill="y")
         self._scroll_left = uk.Scrolled(body)
         self._scroll_left.pack(side="left", fill="both", expand=True)
         self._form(self._scroll_left.body)
@@ -524,6 +574,9 @@ class App(tk.Tk):
             return
         k = sel[0]
         if k.startswith("s"):
+            if not self.v_tab.get():
+                self.v_tab.set(True)
+                self._left_cols()
             for i, fr in enumerate(self._secs):
                 fr.pack_forget() if f"s{i + 1}" != k else fr.pack(side="top", fill="both", expand=True,
                                                                   padx=10, pady=(8, 10))
@@ -596,12 +649,12 @@ class App(tk.Tk):
         # 1. thông tin chung
         fr, _ = sec(1, "Thông tin chung", "Thông tin bản vẽ, vật liệu, bu lông neo. Ô chọn: gõ hoặc chọn trong danh sách.")
         g, _ = grid(fr, 2)
-        for lbl, key, w, vals in (("Hình thức cột", "HT", 13, model.HT_UI), ("Loại cột", "COT", 13, None),
-                                  ("Tên móng (trống = tự đặt)", "TENMONG", 13, None),
-                                  ("Giai đoạn thiết kế", "GD", 13, STAGES),
-                                  ("Mã bản vẽ ghi chú chung", "CODE", 13, None),
-                                  ("Mã số bản vẽ (khung tên)", "MABV", 13, None), ("Bê tông móng", "BTM", 13, None),
-                                  ("Bê tông lót", "BTL", 13, None), ("Bu lông neo", "BLN", 13, model.BOLT_NAMES)):
+        for lbl, key, w, vals in (("Hình thức cột", "HT", 18, model.HT_UI), ("Loại cột", "COT", 18, None),
+                                  ("Tên móng (trống = tự đặt)", "TENMONG", 18, None),
+                                  ("Giai đoạn thiết kế", "GD", 18, STAGES),
+                                  ("Mã bản vẽ ghi chú chung", "CODE", 18, None),
+                                  ("Mã số bản vẽ (khung tên)", "MABV", 18, None), ("Bê tông móng", "BTM", 18, None),
+                                  ("Bê tông lót", "BTL", 18, None), ("Bu lông neo", "BLN", 18, model.BOLT_NAMES)):
             g.add(lbl, [ent(key, w, vals)], justify="left")
         # 2. kích thước
         fr, hd = sec(2, "Kích thước", "Kích thước móng (m). Dán cả cột số từ Excel: chọn ô đầu rồi Ctrl+V.")
@@ -945,7 +998,7 @@ class App(tk.Tk):
         self.l_proj.config(text=f"{self.proj_i + 1}/{len(self.project)}")
         self.l_pfile.config(text=("Dự án: " + os.path.basename(self.project_file)) if self.project_file
                             else "Dự án chưa lưu")
-        if not self._proj_bar.winfo_ismapped():
+        if not self._proj_bar.winfo_ismapped() and self.v_tab.get():
             self._proj_bar.pack(side="top", fill="x", pady=(5, 0))
 
     def proj_go(self, i):
@@ -1600,6 +1653,7 @@ class App(tk.Tk):
         self._autosave()
         save_settings({"xls": self.xls, "frame": self.frame_path, "fields": self.fields,
                        "auto": self.v_auto.get(), "params": p, "mixed": mp,
+                       "ui": {"nav": self.v_nav.get(), "table": self.v_tab.get()},
                        "export_all": self.st.get("export_all"), "batch": self.st.get("batch"),
                        "project": {"files": self.project, "i": self.proj_i, "file": self.project_file}, "qty": self.st.get("qty")})
         self.destroy()
