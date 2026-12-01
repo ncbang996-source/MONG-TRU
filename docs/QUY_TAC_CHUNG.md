@@ -58,19 +58,35 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
 
 ## 2. Giao diện (app.py)
 
-### 2.1 Bố cục, màu
-- Bảng màu `C`: nền tối là **xanh navy sậm** (`navy #0E1E3E`, nút xuất `green #1A3263`, nền xem trước
-  `stage #14264A`); điểm nhấn nâu / cam giữ nguyên. Không dùng màu đen.
-- Mô tả phần mềm (`APP_DESC`) ghi ở dải tiêu đề và thanh trạng thái.
-- Thanh công cụ chia nhóm, tự xuống dòng khi hẹp:
-  - **Dữ liệu:** Mở Excel…, ⟳ Đọc lại, Dự án ▾, Thư mục…
-  - **Khung tên:** Khung tên…, ⚙ Cấu hình…
-  - **Xem:** ▶ Xem trước, ☐ Tự cập nhật, ☐ Sắp xếp
-  - **Xuất:** một nút **"Xuất file ▾"** sổ xuống: PDF, AutoCAD DXF, Excel khối lượng, IFC, Tất cả…, Xuất đồng loạt
-    (dự án / thư mục).
-- **Nhãn nút ngắn** (dài thì cắt, có dấu "…"). Rê chuột hiện **chú giải kiểu AutoCAD** (lớp `Tip`: tên đầy đủ in
-  đậm + 1 dòng mô tả), áp dụng cho mọi nút và ô tích trên thanh công cụ và thanh dự án.
-- Hộp thoại không ghi chú thích thừa trong tiêu đề (ví dụ chỉ "Dự án", không "Dự án - xuất đồng loạt").
+### 2.1 Bố cục, màu (từ 1.2.0 - kiểu phần mềm CAD/CAE: Tekla, Revit, Etabs)
+- Bộ điều khiển dùng chung ở `<package>/uikit.py` (chỉ trình bày, không có logic tính toán): `style()` (theme ttk
+  tối cho cả hộp thoại), `Ribbon` / `RibbonPage.group()` / `Group.big|small|toggle`, `BigButton`, `Toggle`,
+  `Segmented` (nút viên thuốc), `SheetGrid` (bảng nhập dạng bảng tính), `Scrolled`.
+- **Màu** (`uikit.P`): panel, ribbon tối - xám chì `#212121`, xám trung tính `#303030`; vùng bản vẽ **nền trắng**
+  (trang giấy viền xám, bóng nhạt); màu nhấn **xanh dương điện `#007ACC`** cho lệnh chính, tab đang chọn, ô đang
+  nhập, thanh trạng thái. Lỗi đỏ nhạt `#F48771`, cảnh báo vàng `#E2C08D`.
+- **Chữ:** giao diện Segoe UI; **ô số liệu font đơn cách** (Consolas) canh phải để so hàng. Khoảng đệm rộng giữa các
+  nhóm (ribbon 10 px, bảng nhập 18 px, giữa các bảng 16 px).
+- **Bố cục 3 vùng** (từ trên xuống: dải tiêu đề, ribbon, thanh dự án, vùng làm việc, thanh trạng thái):
+  - **Ribbon** 4 tab theo quy trình, đánh số và nối bằng "›": **1 Dữ liệu › 2 Thiết kế › 3 Xem › 4 Xuất**. Bên trái
+    thân ribbon là nút **CHẠY TÍNH TOÁN** (F5) - nút nổi bật nhất, luôn thấy ở mọi tab.
+    - Dữ liệu: Excel (Mở Excel, Đọc lại); Dự án (Tạo, Mở, Đóng, Lưu, Lưu thành, Thêm móng, Bớt móng); Thư mục dự án.
+    - Thiết kế: Tính toán (công tắc Tự cập nhật, Kiểm tra số liệu); Bản vẽ (Tự chọn tỷ lệ); Khung tên (Khung tên,
+      Cấu hình).
+    - Xem: Bản in / Mô hình 3D; Thu phóng; Sắp xếp bản vẽ (công tắc Sắp xếp, Hoàn tác, Làm lại).
+    - Xuất: PDF, DXF, Excel KL, IFC; Tất cả…, Đồng loạt….
+  - **Panel trái (nhập liệu):** cây điều hướng (thẻ dọc) "THÔNG SỐ MÓNG" 1 Thông tin chung / 2 Kích thước / 3 Cốt
+    thép / 4 Bản vẽ, và "DỰ ÁN" (các móng; nhấp để chuyển móng). Mỗi nhóm là **bảng nhập dạng bảng tính**
+    (`SheetGrid`): sửa tại ô, ↑ ↓ / Enter chuyển dòng, **Ctrl+V dán nhiều dòng / nhiều cột từ Excel** vào các ô liên
+    tiếp (bỏ qua dòng ẩn, ô chỉ chọn). Lỗi / cảnh báo số liệu hiện ở khung đỏ / vàng cuối panel.
+  - **Panel phải (xem):** thanh trên có nút viên thuốc **Bản in (PDF) | Mô hình 3D**, nút viên thuốc chọn tờ, thu
+    phóng, trạng thái "n tờ A3 - tỷ lệ". Vùng xem nền trắng.
+  - Dải tiêu đề có chỉ báo quy trình: "● Cần chạy tính toán" (vàng) / "● Bản vẽ đã cập nhật" (xanh lá).
+  - Thanh trạng thái (màu nhấn): dòng tác giả (luôn hiện), thông báo, khung tên đang dùng.
+- Đổi giao diện **không đổi** tên tham số tiếng Việt, logic tính, nội dung bản vẽ (`tests/regression.py` = 0).
+- Rê chuột hiện **chú giải kiểu AutoCAD** (lớp `Tip`: tên đầy đủ in đậm + 1 dòng mô tả) cho mọi lệnh ribbon.
+- Hộp thoại không ghi chú thích thừa trong tiêu đề (ví dụ chỉ "Dự án", không "Dự án - xuất đồng loạt"); nút thực
+  hiện chính của hộp thoại dùng kiểu `Primary.TButton` (màu nhấn).
 - Số phiên bản đặt **một chỗ**: `<package>/__init__.py` (`__version__`). App, IFC, ... đều đọc từ đây.
 
 ### 2.2 Dự án (nhiều móng)
@@ -79,11 +95,10 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
   - Đường dẫn Excel lưu **tương đối** với file dự án: chép cả thư mục sang máy khác vẫn mở được. File thiếu thì
     báo và bỏ qua. File không đúng định dạng thì báo lỗi.
   - Dự án đã lưu **tự lưu** khi đổi danh sách, thứ tự, móng đang xem, số lượng.
-- Menu **Dự án ▾**: Tạo dự án từ nhiều file Excel… / Mở file dự án… / Lưu dự án / Lưu dự án thành… / Đóng dự án.
-- **Thanh DỰ ÁN** (chỉ hiện khi có dự án):
-  - tên file dự án (hoặc "Dự án chưa lưu");
-  - danh sách móng, ◀ ▶, số thứ tự "i/N móng";
-  - các nút + Thêm…, − Bớt (không xoá file Excel), Lưu, Đóng. Không đặt nút xuất ở đây vì đã có trong menu Xuất.
+- Lệnh dự án ở ribbon tab Dữ liệu, nhóm "Dự án (nhiều móng)": Tạo… / Mở… / Đóng / Lưu / Lưu thành… / Thêm móng… /
+  Bớt móng (không xoá file Excel).
+- **Thanh DỰ ÁN** (chỉ hiện khi có dự án, dưới ribbon): danh sách móng, ◀ ▶, số thứ tự "i/N móng", tên file dự án
+  (hoặc "Dự án chưa lưu"). Các móng cũng hiện trong cây điều hướng panel trái.
 - Chọn móng thì mở file Excel đó, kèm vị trí sắp xếp và tỷ lệ chọn tay đã lưu riêng của nó (`<file>.layout.json`, khoá `offsets`, `scale`). Mọi lựa chọn người dùng sửa tay mà Excel không có phải lưu theo file như vậy, không được mất khi chuyển móng.
 
 ### 2.3 Bảng xuất đồng loạt (Thư mục dự án / Dự án) - `BatchDialog`

@@ -11,11 +11,12 @@ import queue
 import sys
 import threading
 import tkinter as tk
-import tkinter.font as tkfont
 import traceback
 from tkinter import filedialog, messagebox, ttk
 
 from mongtru import __version__, _meta, batch, cad, export, frame, model
+from mongtru import uikit as uk
+from mongtru.uikit import P
 from mongtru.lech import export as lexport
 from mongtru.lech import model as lmodel
 from mongtru.lech import ui as lui
@@ -93,15 +94,10 @@ TL_FIELDS = [("TL_PIER", "Bố trí thép trụ 1/"), ("TL_SLAB", "Thép bản �
 TL_AUTO = "Tự động"
 TL_VALUES = [TL_AUTO, "10", "15", "20", "25", "30", "40", "50", "60", "75", "100", "125"]
 
-# bảng màu giao diện - cảm hứng Yamaha XSR155: bình xăng bạc, yên da nâu, khung đen nhám, đèn hậu đỏ
-# (tên khoá giữ nguyên để các màn hình khác dùng chung: navy = đen nhám, blue = nâu da, green = xám than)
-C = {
-    "navy": "#0E1E3E", "blue": "#8B5A33", "green": "#1A3263", "orange": "#C98F5A", "red": "#C8202B",
-    "bg": "#E3E5E8", "bar": "#D3D6DA", "card": "#F7F7F8", "line": "#B3B7BD", "text": "#0E1E3E",
-    "muted": "#5F646B", "stage": "#14264A",
-    "silver": "#C4C7CC", "chrome": "#E9EAEC", "stitch": "#D9A56B", "seat": "#6B4423",
-    "sections": ["#7A4B28", "#1A3263", "#946036", "#284777", "#6B4423"],
-}
+# bảng màu giao diện (mongtru.uikit.P): giao diện tối kiểu phần mềm CAD/CAE, vùng bản vẽ nền trắng, màu nhấn xanh
+# dương điện. C giữ các khoá cũ cho các màn hình dùng chung (View3D).
+C = {"muted": P["muted"], "navy": P["text"], "text": P["text"], "bg": P["bg"], "card": P["bg"], "line": P["line"],
+     "blue": P["accent"], "red": P["err"], "stage": P["stage"]}
 
 
 class Tip:
@@ -125,14 +121,14 @@ class Tip:
             tw = tk.Toplevel(self.w)
             tw.wm_overrideredirect(True)
             tw.attributes("-topmost", True)
-            fr = tk.Frame(tw, background="#FFFFFF", highlightbackground="#7A8296", highlightthickness=1, padx=8, pady=5)
+            fr = tk.Frame(tw, background=P["head"], highlightbackground=P["accent"], highlightthickness=1,
+                          padx=10, pady=7)
             fr.pack()
-            f = tkfont.nametofont("TkDefaultFont")
-            tk.Label(fr, text=self.title, background="#FFFFFF", foreground=C["navy"], anchor="w", justify="left",
-                     font=(f.actual("family"), f.actual("size"), "bold")).pack(anchor="w")
+            tk.Label(fr, text=self.title, background=P["head"], foreground="#FFFFFF", anchor="w", justify="left",
+                     font=uk.font(0, True)).pack(anchor="w")
             if self.desc:
-                tk.Label(fr, text=self.desc, background="#FFFFFF", foreground="#333333", anchor="w", justify="left",
-                         wraplength=340, font=f).pack(anchor="w", pady=(2, 0))
+                tk.Label(fr, text=self.desc, background=P["head"], foreground=P["muted"], anchor="w",
+                         justify="left", wraplength=340, font=uk.font()).pack(anchor="w", pady=(3, 0))
             tw.wm_geometry(f"+{x}+{y}")
             self._tw = tw
         except tk.TclError:
@@ -151,7 +147,6 @@ class Tip:
             except tk.TclError:
                 pass
             self._tw = None
-
 
 class App(tk.Tk):
     def __init__(self):
@@ -227,258 +222,234 @@ class App(tk.Tk):
             self.after(300, self.preview)
 
     # ------------------------------------------------------------------ UI
+    # Bố cục kiểu phần mềm CAD/CAE: dải tiêu đề / ribbon 4 bước (Dữ liệu > Thiết kế > Xem > Xuất, nút CHẠY TÍNH TOÁN
+    # cố định bên trái) / panel trái: cây điều hướng 4 nhóm thông số + bảng nhập dạng bảng tính / panel phải: vùng
+    # bản vẽ nền trắng, chuyển Bản in - 3D và chọn tờ bằng nút viên thuốc / thanh trạng thái xanh.
     def _theme(self):
-        st = ttk.Style(self)
-        try:
-            st.theme_use("clam")               # theme cho phép đổi màu nút, ô nhập
-        except tk.TclError:
-            pass
-        f = ("Segoe UI", 10) if sys.platform == "win32" else ("DejaVu Sans", 9)
-        fb = (f[0], f[1], "bold")
-        self.configure(background=C["bg"])
-        st.configure(".", font=f, background=C["card"], foreground=C["text"])
-        st.configure("TFrame", background=C["card"])
-        st.configure("TLabel", background=C["card"], foreground=C["text"])
-        st.configure("Bg.TFrame", background=C["bg"])
-        st.configure("Bar.TFrame", background=C["bar"])
-        st.configure("Bar.TLabel", background=C["bar"], foreground=C["muted"], font=(f[0], f[1] - 1))
-        st.configure("Info.TLabel", background=C["bg"], foreground=C["muted"])
-        st.configure("Bar.TCheckbutton", background=C["bar"], foreground=C["navy"])
-        st.map("Bar.TCheckbutton", background=[("active", C["bar"])])
-        st.configure("Info2.TLabel", background=C["card"], foreground=C["blue"], font=fb)
-        st.configure("Err.TLabel", background=C["card"], foreground=C["red"])
-        st.configure("Sub.TLabel", background=C["card"], foreground=C["muted"])
-        for nm, bg, fg, hov in (("Tool", C["chrome"], C["navy"], "#F6F6F7"),
-                                ("Primary", C["blue"], "#FFFFFF", "#6E4222"),
-                                ("Export", C["green"], "#F1F2F3", C["blue"]),
-                                ("Small", C["bar"], C["navy"], "#C2C6CB")):
-            st.configure(f"{nm}.TButton", background=bg, foreground=fg, bordercolor=C["silver"] if nm == "Tool" else (C["seat"] if nm == "Primary" else C["line"]),
-                         lightcolor=bg, darkcolor=bg, focuscolor=bg, padding=(10, 5) if nm != "Small" else (6, 2),
-                         font=fb if nm in ("Primary", "Export") else f, relief="flat")
-            st.map(f"{nm}.TButton", background=[("pressed", hov), ("active", hov)],
-                   lightcolor=[("active", hov)], darkcolor=[("active", hov)])
-        st.configure("TEntry", fieldbackground="#FFFFFF", bordercolor=C["line"], lightcolor=C["line"], padding=3,
-                     selectbackground=C["blue"], selectforeground="#FFFFFF")
-        st.map("TEntry", bordercolor=[("focus", C["blue"])], lightcolor=[("focus", C["blue"])])
-        st.configure("TCombobox", fieldbackground="#FFFFFF", bordercolor=C["line"], lightcolor=C["line"],
-                     arrowcolor=C["blue"], padding=2)
-        st.map("TCombobox", bordercolor=[("focus", C["blue"])], fieldbackground=[("readonly", "#FFFFFF")])
-        st.configure("Vertical.TScrollbar", background=C["bar"], troughcolor=C["bg"], bordercolor=C["bg"],
-                     arrowcolor=C["blue"])
-        st.configure("TPanedwindow", background=C["bg"])
-        st.configure("TNotebook", background=C["card"], bordercolor=C["line"], tabmargins=(6, 6, 6, 0))
-        st.configure("TNotebook.Tab", background=C["bar"], foreground=C["muted"], padding=(10, 4), font=fb,
-                     bordercolor=C["line"])
-        st.map("TNotebook.Tab", background=[("selected", C["card"]), ("active", C["chrome"])],
-               foreground=[("selected", C["blue"])])
-        st.configure("TRadiobutton", background=C["card"])
-        st.configure("TCheckbutton", background=C["card"])
-        return f, fb
+        return uk.style(self)
 
     def _build_ui(self):
         f, fb = self._theme()
         self._f = f
-        # dải tiêu đề
-        hdr = tk.Frame(self, background=C["navy"], height=54)
-        hdr.pack(side="top", fill="x")
-        try:
-            from PIL import Image, ImageTk
-            im = Image.open(os.path.join(cad.resource_dir(), "icon.png")).convert("RGBA").resize((40, 40))
-            self._logo = ImageTk.PhotoImage(im)
-            tk.Label(hdr, image=self._logo, background=C["navy"]).pack(side="left", padx=(12, 8), pady=6)
-        except Exception:
-            pass
-        tt = tk.Frame(hdr, background=C["navy"])
-        tt.pack(side="left", pady=4)
-        tk.Label(tt, text=APP_NAME, background=C["navy"], foreground="#FFFFFF",
-                 font=(f[0], f[1] + 5, "bold")).pack(anchor="w")
-        tk.Label(tt, text=f"{APP_DESC}  •  Excel → PDF / AutoCAD DXF / Excel khối lượng / IFC",
-                 background=C["navy"], foreground=C["silver"], font=(f[0], f[1] - 1)).pack(anchor="w")
-        tk.Label(hdr, text=f"phiên bản {APP_VER}", background=C["navy"], foreground="#9A9EA5",
-                 font=(f[0], f[1] - 1)).pack(side="right", padx=14)
-        # đường may chỉ nổi trên yên da nâu
-        stitch = tk.Canvas(self, height=6, background=C["seat"], highlightthickness=0)
-        stitch.pack(side="top", fill="x")
-        stitch.bind("<Configure>", lambda e: (stitch.delete("all"),
-                                              stitch.create_line(0, 3, e.width, 3, fill=C["stitch"], dash=(7, 4), width=2)))
-
-        # thanh công cụ chia nhóm
-        bar = ttk.Frame(self, style="Bar.TFrame", height=70)
-        bar.pack(side="top", fill="x")
-        bar.pack_propagate(False)
-
-        groups = []
-
-        def group(title):
-            g = ttk.Frame(bar, style="Bar.TFrame")
-            groups.append(g)
-            ttk.Label(g, text=title.upper(), style="Bar.TLabel").pack(anchor="w")
-            row = ttk.Frame(g, style="Bar.TFrame")
-            row.pack(anchor="w")
-            return row
-
-        def btn(parent, t, cmd, sty="Tool", tip=None):
-            b = ttk.Button(parent, text=t, command=cmd, style=f"{sty}.TButton")
-            b.pack(side="left", padx=(0, 4))
-            if tip:
-                Tip(b, *tip)
-            return b
-
-        g1 = group("Dữ liệu")
-        btn(g1, "Mở Excel…", self.pick_excel, tip=("Mở file Excel móng", "Chọn file Excel móng (sheet TONG HOP) để đọc số liệu và vẽ bản vẽ."))
-        btn(g1, "⟳ Đọc lại", lambda: self.read_excel(self.xls), tip=("Đọc lại file Excel", "Đọc lại số liệu từ file Excel đang mở (sau khi sửa file Excel)."))
-        self.m_prj = tk.Menu(self, tearoff=0, background=C["card"], foreground=C["text"], font=f,
-                             activebackground=C["green"], activeforeground="#FFFFFF")
-        for it in (("Tạo dự án từ nhiều file Excel móng...", self.new_project),
-                   ("Mở file dự án (*.mongtru)...", self.open_project_file), None,
-                   ("Lưu dự án", self.save_project), ("Lưu dự án thành... (file *.mongtru)", self.save_project_as),
-                   None, ("Đóng dự án", self.close_project)):
-            if it is None:
-                self.m_prj.add_separator()
-            else:
-                self.m_prj.add_command(label=it[0], command=it[1])
-        self.b_prj = ttk.Button(g1, text="Dự án ▾", style="Tool.TButton",
-                                command=lambda: self.m_prj.tk_popup(self.b_prj.winfo_rootx(),
-                                                                    self.b_prj.winfo_rooty() + self.b_prj.winfo_height()))
-        self.b_prj.pack(side="left", padx=(0, 4))
-        Tip(self.b_prj, "Dự án (nhiều móng)", "Tạo, mở, lưu dự án gồm nhiều file Excel móng (file *.mongtru); chọn từng móng để xem.")
-        btn(g1, "Thư mục…", lambda: BatchDialog(self), tip=("Thư mục dự án", "Liệt kê các file Excel móng trong một thư mục: mở từng file, nhập vào dự án, xuất đồng loạt."))
-        g2 = group("Khung tên")
-        btn(g2, "Khung tên…", self.pick_frame, tip=("Nạp khung tên", "Chọn file DXF khung tên (khung bản vẽ) dùng cho các tờ."))
-        btn(g2, "⚙ Cấu hình…", self.edit_fields, tip=("Cấu hình khung tên", "Vị trí, cỡ chữ các ô điền trong khung tên (tên bản vẽ, tỷ lệ, tờ, mã số) và logo."))
-        g3 = group("Xem")
-        btn(g3, "▶  Xem trước", self.preview, "Primary", tip=("Xem trước bản in", "Dựng lại bản vẽ từ số liệu hiện tại và xem trước các tờ."))
-        self.v_auto = tk.BooleanVar(value=self.st.get("auto", True))
-        cb = ttk.Checkbutton(g3, text="Tự cập nhật", variable=self.v_auto, style="Bar.TCheckbutton")
-        cb.pack(side="left", padx=6)
-        Tip(cb, "Tự cập nhật", "Tự dựng lại bản vẽ sau khi sửa số liệu (chờ khoảng 1 giây sau lần gõ cuối).")
-        self.v_arr = tk.BooleanVar(value=False)
-        cb = ttk.Checkbutton(g3, text="Sắp xếp", variable=self.v_arr, style="Bar.TCheckbutton", command=self._redraw)
-        cb.pack(side="left", padx=(0, 6))
-        Tip(cb, "Sắp xếp bản vẽ", "Kéo thả hoặc nhấp rồi dùng phím mũi tên để dịch chuyển chữ, kích thước, ký hiệu; "
-                                  "Ctrl + nhấp: chọn nhiều; chuột phải: về vị trí mặc định.")
-        g4 = group("Xuất")
-        # các lựa chọn xuất gom thành 1 menu sổ xuống
-        self.m_exp = tk.Menu(self, tearoff=0, background=C["card"], foreground=C["text"], font=f,
-                             activebackground=C["green"], activeforeground="#FFFFFF")
-        for lbl, cmd in (("PDF bản vẽ...", self.export_pdf), ("AutoCAD DXF...", self.export_dxf),
-                         ("Excel khối lượng...", self.export_xlsx), ("Mô hình IFC (BIM)...", self.export_ifc)):
-            self.m_exp.add_command(label=lbl, command=cmd)
-        self.m_exp.add_separator()
-        self.m_exp.add_command(label="Tất cả (chọn loại file)...", command=self.export_all)
-        self.m_exp.add_command(label="Xuất đồng loạt (dự án / thư mục)...", command=self.export_batch)
-        self.b_exp = ttk.Button(g4, text="⭳  Xuất file  ▾", style="Export.TButton",
-                                command=lambda: self.m_exp.tk_popup(self.b_exp.winfo_rootx(),
-                                                                    self.b_exp.winfo_rooty() + self.b_exp.winfo_height()))
-        self.b_exp.pack(side="left")
-        Tip(self.b_exp, "Xuất file", "PDF bản vẽ, AutoCAD DXF, Excel khối lượng, mô hình IFC, hoặc xuất đồng loạt cho dự án / thư mục.")
-
-        def flow(e=None):
-            """Màn hình hẹp: các nhóm nút tự xuống dòng (không bị khuất)."""
-            wmax = max(200, bar.winfo_width() - 16)
-            x = y = hrow = 0
-            for g in groups:
-                w, h = g.winfo_reqwidth(), g.winfo_reqheight()
-                if x > 0 and x + w > wmax:
-                    x, y, hrow = 0, y + hrow + 4, 0
-                g.place(x=8 + x, y=4 + y)
-                x += w + 14
-                hrow = max(hrow, h)
-            hb = y + hrow + 10
-            if abs(bar.winfo_height() - hb) > 1:
-                bar.configure(height=hb)
-        bar.bind("<Configure>", flow)
-        self.after(50, flow)
-
-        # thanh dự án (chỉ hiện khi đã mở dự án): chọn từng móng để xem, xuất đồng loạt
-        pj = tk.Frame(self, background=C["green"], padx=10, pady=4)
-        self._proj_bar = pj
-        tk.Label(pj, text="DỰ ÁN", background=C["green"], foreground=C["stitch"],
-                 font=(f[0], f[1], "bold")).pack(side="left", padx=(0, 8))
-        self.v_proj = tk.StringVar()
-        self.cb_proj = ttk.Combobox(pj, textvariable=self.v_proj, state="readonly", width=60)
-        self.cb_proj.pack(side="left")
-        self.cb_proj.bind("<<ComboboxSelected>>", lambda e: self.proj_go(self.cb_proj.current()))
-        for t, d, tt in (("◀", -1, "Móng trước"), ("▶", 1, "Móng sau")):
-            b = ttk.Button(pj, text=t, width=3, style="Small.TButton", command=lambda d=d: self.proj_go(self.proj_i + d))
-            b.pack(side="left", padx=(4, 0))
-            Tip(b, tt, "Chuyển sang móng " + ("trước" if d < 0 else "sau") + " trong dự án.")
-        self.l_proj = tk.Label(pj, text="", background=C["green"], foreground="#FFFFFF", font=f)
-        self.l_proj.pack(side="left", padx=8)
-        for t, cmd, tt, dsc in (("Đóng", self.close_project, "Đóng dự án", "Đóng dự án (dự án đã lưu được tự lưu trước khi đóng)."),
-                                ("Lưu", self.save_project, "Lưu dự án", "Lưu dự án vào file *.mongtru (chưa có file: hỏi tên)."),
-                                ):
-            b = ttk.Button(pj, text=t, style="Small.TButton", command=cmd)
-            b.pack(side="right", padx=(0, 6) if t == "Đóng" else 6)
-            Tip(b, tt, dsc)
-        self.l_pfile = tk.Label(pj, text="", background=C["green"], foreground=C["stitch"], font=f)
-        self.l_pfile.pack(side="right", padx=6)
-        for t, cmd, tt, dsc in (("− Bớt", self.remove_from_project, "Bớt móng khỏi dự án", "Bớt móng đang xem khỏi dự án (file Excel không bị xoá)."),
-                                ("+ Thêm…", self.add_to_project, "Thêm móng vào dự án", "Chọn thêm file Excel móng vào dự án.")):
-            b = ttk.Button(pj, text=t, style="Small.TButton", command=cmd)
-            b.pack(side="right", padx=(0, 6) if t.startswith("−") else 0)
-            Tip(b, tt, dsc)
-
-        info = ttk.Frame(self, style="Bg.TFrame", padding=(10, 3))
-        info.pack(side="top", fill="x")
-        self.l_xls = ttk.Label(info, text="", style="Info.TLabel")
-        self.l_xls.pack(side="left")
-        self.l_frame = ttk.Label(info, text="", style="Info.TLabel")
+        self._title_strip()
+        self._ribbon()
+        self._project_strip()
+        # thanh trạng thái (dưới cùng): dòng tác giả + thông báo + khung tên
+        st = tk.Frame(self, background=P["accent"])
+        st.pack(side="bottom", fill="x")
+        self._cr = tk.Label(st, text=_meta.credit(), background=P["accent"], foreground="#FFFFFF",
+                            font=uk.font(-1, True), padx=12, pady=3)
+        self._cr.pack(side="left")
+        tk.Frame(st, background="#3A9AD9", width=1).pack(side="left", fill="y", pady=3)
+        self.l_frame = tk.Label(st, text="", background=P["accent"], foreground="#DCEBF7", font=uk.font(-1),
+                                padx=12, pady=3)
         self.l_frame.pack(side="right")
-        # lỗi / cảnh báo số liệu: dải đỏ ngay dưới thanh thông tin, chỉ hiện khi có nội dung
-        self._info_bar = info
-        f = self._f
-        self.l_err = tk.Label(self, text="", background="#FDECEA", foreground=C["red"], anchor="w",
-                              justify="left", padx=12, pady=3, font=(f[0], f[1], "bold"))
-
+        self.l_msg = tk.Label(st, text=APP_DESC, background=P["accent"], foreground="#FFFFFF", anchor="w",
+                              font=uk.font(-1), padx=12, pady=3)
+        self.l_msg.pack(side="left", fill="x", expand=True)
+        # vùng làm việc: panel nhập liệu | vùng bản vẽ
         pw = ttk.PanedWindow(self, orient="horizontal")
-        pw.pack(fill="both", expand=True, padx=8, pady=(0, 6))
-        left = tk.Frame(pw, background=C["card"], highlightbackground=C["line"], highlightthickness=1)
-        right = tk.Frame(pw, background=C["card"], highlightbackground=C["line"], highlightthickness=1)
+        pw.pack(fill="both", expand=True)
+        left = tk.Frame(pw, background=P["bg"], width=720)
+        right = tk.Frame(pw, background=P["bg2"])
         pw.add(left, weight=0)
         pw.add(right, weight=1)
-
-        # khung trái cuộn được
-        cv = tk.Canvas(left, width=590, highlightthickness=0, background=C["card"])
-        sb = ttk.Scrollbar(left, orient="vertical", command=cv.yview)
-        body = ttk.Frame(cv, padding=(6, 4, 10, 10))
-        body.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
-        cv.create_window((0, 0), window=body, anchor="nw")
-        cv.configure(yscrollcommand=sb.set)
-        cv.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        self._scroll_left = cv
-        # con lăn: 1 bộ xử lý chung, chọn khung theo vị trí con trỏ (không phụ thuộc Enter/Leave)
+        left.pack_propagate(False)                  # giữ bề rộng panel thông số (kéo vách ngăn để đổi)
+        self._left_panel(left)
+        self._right_panel(right)
+        self._info_bar = left
         self.bind_all("<MouseWheel>", self._wheel_any)
         self.bind_all("<Button-4>", lambda e: self._wheel_any(e, 120))
         self.bind_all("<Button-5>", lambda e: self._wheel_any(e, -120))
         # Combobox không tự đổi giá trị khi lăn qua -> cuộn khung thông số
         for ev, dl in (("<MouseWheel>", None), ("<Button-4>", 120), ("<Button-5>", -120)):
             self.bind_class("TCombobox", ev, lambda e, dl=dl: (self._wheel_any(e, dl), "break")[1])
-        self._form(body)
+        self.bind("<F5>", lambda e: self.run_calc())
+        self.bind("<Control-o>", lambda e: self.pick_excel())
+        self.rb.select(0)
+        self._flow(False)
 
-        # xem trước: tab bản in + tab mô hình 3D
-        self.nb = ttk.Notebook(right)
-        self.nb.pack(fill="both", expand=True)
-        tab1 = ttk.Frame(self.nb)
-        self.v3d = View3D(self.nb, APP_NAME, C)
-        self.nb.add(tab1, text="  Bản in (PDF)  ")
-        self.nb.add(self.v3d, text="  Mô hình 3D  ")
-        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.v3d.refresh() if self.nb.index("current") == 1 else None)
-        top = ttk.Frame(tab1, padding=(8, 6))
+    def _title_strip(self):
+        hdr = tk.Frame(self, background=P["bg0"])
+        hdr.pack(side="top", fill="x")
+        try:
+            from PIL import Image, ImageTk
+            im = Image.open(os.path.join(cad.resource_dir(), "icon.png")).convert("RGBA").resize((22, 22))
+            self._logo = ImageTk.PhotoImage(im)
+            tk.Label(hdr, image=self._logo, background=P["bg0"]).pack(side="left", padx=(12, 8), pady=6)
+        except Exception:
+            pass
+        tk.Label(hdr, text=APP_NAME, background=P["bg0"], foreground="#FFFFFF",
+                 font=uk.font(2, True)).pack(side="left")
+        tk.Label(hdr, text=APP_DESC, background=P["bg0"], foreground=P["muted"],
+                 font=uk.font(-1)).pack(side="left", padx=14)
+        tk.Label(hdr, text=f"v{APP_VER}", background=P["bg0"], foreground=P["dim"],
+                 font=uk.font(-1, mono=True)).pack(side="right", padx=12)
+        self.l_flow = tk.Label(hdr, text="", background=P["bg0"], font=uk.font(-1, True), padx=10)
+        self.l_flow.pack(side="right")
+
+    def _ribbon(self):
+        rb = uk.Ribbon(self, on_tab=lambda i: None)
+        rb.pack(side="top", fill="x")
+        self.rb = rb
+        run = uk.BigButton(rb.fixed, "CHẠY\nTÍNH TOÁN", "▶", self.run_calc, primary=True)
+        run.pack(side="left", pady=10)
+        Tip(run, "Chạy tính toán (F5)", "Kiểm tra số liệu, tính khối lượng và dựng lại bản vẽ, mô hình 3D từ số liệu "
+                                       "hiện tại.")
+        self.b_run = run
+        T = Tip
+        # 1. DỮ LIỆU - nhập liệu
+        pg = rb.add_tab("Dữ liệu")
+        g = pg.group("Excel")
+        g.big("Mở Excel", "▤", self.pick_excel, ("Mở file Excel móng (Ctrl+O)",
+              "Chọn file Excel móng (sheet TONG HOP) để đọc số liệu và vẽ bản vẽ."), T)
+        g.big("Đọc lại", "⟳", lambda: self.read_excel(self.xls), ("Đọc lại file Excel",
+              "Đọc lại số liệu từ file Excel đang mở (sau khi sửa file Excel)."), T)
+        g = pg.group("Dự án (nhiều móng)")
+        g.small("Tạo dự án…", "⊞", self.new_project, ("Tạo dự án", "Chọn đồng loạt nhiều file Excel móng."), T)
+        g.small("Mở dự án…", "▦", self.open_project_file, ("Mở file dự án", "Mở file dự án *.mongtru."), T)
+        g.small("Đóng dự án", "✕", self.close_project, ("Đóng dự án",
+                "Đóng dự án (dự án đã lưu được tự lưu trước khi đóng)."), T)
+        g.small("Lưu", "⇩", self.save_project, ("Lưu dự án",
+                "Lưu dự án vào file *.mongtru (chưa có file: hỏi tên)."), T)
+        g.small("Lưu thành…", "⇓", self.save_project_as, ("Lưu dự án thành", "Lưu dự án thành file *.mongtru mới."), T)
+        g.small("Thêm móng…", "⊕", self.add_to_project, ("Thêm móng vào dự án",
+                "Chọn thêm file Excel móng vào dự án."), T)
+        g.small("Bớt móng", "⊖", self.remove_from_project, ("Bớt móng khỏi dự án",
+                "Bớt móng đang xem khỏi dự án (file Excel không bị xoá)."), T)
+        g = pg.group("Thư mục")
+        g.big("Thư mục\ndự án", "▣", lambda: BatchDialog(self), ("Thư mục dự án",
+              "Liệt kê các file Excel móng trong một thư mục: mở từng file, nhập vào dự án, xuất đồng loạt."), T)
+        # 2. THIẾT KẾ - tính toán
+        pg = rb.add_tab("Thiết kế")
+        g = pg.group("Tính toán")
+        self.v_auto = tk.BooleanVar(value=self.st.get("auto", True))
+        g.toggle("Tự cập nhật", self.v_auto, tip=("Tự cập nhật",
+                 "Tự tính và dựng lại bản vẽ sau khi sửa số liệu (chờ khoảng 1 giây sau lần gõ cuối)."), tipcls=T)
+        g.small("Kiểm tra số liệu", "✓", self.check_data, ("Kiểm tra số liệu",
+                "Kiểm tra số liệu nhập (lỗi, cảnh báo) mà không dựng bản vẽ."), T)
+        g = pg.group("Bản vẽ")
+        g.big("Tự chọn\ntỷ lệ", "⤢", self.auto_scale, ("Tỷ lệ tờ 1 tự chọn",
+              "Chọn lại tỷ lệ lớn nhất vẽ được đúng tỷ lệ (bỏ tỷ lệ đã chọn tay)."), T)
+        g = pg.group("Khung tên")
+        g.big("Khung tên", "▭", self.pick_frame, ("Nạp khung tên",
+              "Chọn file DXF khung tên (khung bản vẽ) dùng cho các tờ."), T)
+        g.big("Cấu hình", "⚙", self.edit_fields, ("Cấu hình khung tên",
+              "Vị trí, cỡ chữ các ô điền trong khung tên (tên bản vẽ, tỷ lệ, tờ, mã số) và logo."), T)
+        self._rb_design = pg
+        # 3. XEM
+        pg = rb.add_tab("Xem")
+        g = pg.group("Chế độ xem")
+        g.big("Bản in", "▯", lambda: self._view(0, True), ("Bản in (PDF)", "Xem trước các tờ bản vẽ A3."), T)
+        g.big("Mô hình 3D", "◈", lambda: self._view(1, True), ("Mô hình 3D", "Xem mô hình 3D móng, cốt thép."), T)
+        g = pg.group("Thu phóng")
+        g.small("Vừa khung", "⤢", self.zoom_fit)
+        g.small("Phóng to", "+", lambda: self.zoom_by(1.25))
+        g.small("Thu nhỏ", "−", lambda: self.zoom_by(0.8))
+        g = pg.group("Sắp xếp bản vẽ")
+        self.v_arr = tk.BooleanVar(value=False)
+        g.toggle("Sắp xếp", self.v_arr, cmd=self._redraw, tip=("Sắp xếp bản vẽ",
+                 "Kéo thả hoặc nhấp rồi dùng phím mũi tên để dịch chuyển chữ, kích thước, ký hiệu; "
+                 "Ctrl + nhấp: chọn nhiều; chuột phải: về vị trí mặc định."), tipcls=T)
+        g.small("Hoàn tác", "↶", lambda: self._undo_redo(True), ("Hoàn tác (Ctrl+Z)", "Hoàn tác lần dịch chuyển."), T)
+        g.small("Làm lại", "↷", lambda: self._undo_redo(False), ("Làm lại (Ctrl+Y)", "Làm lại lần dịch chuyển."), T)
+        # 4. XUẤT
+        pg = rb.add_tab("Xuất")
+        g = pg.group("Xuất file")
+        g.big("PDF", "⎙", self.export_pdf, ("PDF bản vẽ", "Xuất các tờ bản vẽ ra file PDF (chữ sửa được)."), T)
+        g.big("DXF", "◰", self.export_dxf, ("AutoCAD DXF", "Xuất bản vẽ AutoCAD, kèm mặt bằng 1:1 đơn vị m."), T)
+        g.big("Excel KL", "▦", self.export_xlsx, ("Excel khối lượng", "Xuất bảng khối lượng có công thức."), T)
+        g.big("IFC", "◈", self.export_ifc, ("Mô hình IFC (BIM)", "Xuất mô hình IFC4 (Revit, Tekla, Navisworks...)."), T)
+        g = pg.group("Nhiều file")
+        g.big("Tất cả…", "☰", self.export_all, ("Xuất tất cả", "Chọn các loại file cần xuất (cùng thư mục, cùng tên)."),
+              T)
+        g.big("Đồng loạt…", "⧉", self.export_batch, ("Xuất đồng loạt",
+              "Xuất cho cả dự án / thư mục, kèm khối lượng tổng hợp phần móng."), T)
+
+    def _project_strip(self):
+        # thanh dự án (chỉ hiện khi đã mở dự án): chọn từng móng để xem
+        pj = tk.Frame(self, background=P["bg2"])
+        self._proj_bar = pj
+        tk.Frame(pj, background=P["accent"], width=3).pack(side="left", fill="y")
+        tk.Label(pj, text="DỰ ÁN", background=P["bg2"], foreground=P["accent_h"],
+                 font=uk.font(0, True)).pack(side="left", padx=(12, 10), pady=6)
+        self.v_proj = tk.StringVar()
+        self.cb_proj = ttk.Combobox(pj, textvariable=self.v_proj, state="readonly", width=56)
+        self.cb_proj.pack(side="left")
+        self.cb_proj.bind("<<ComboboxSelected>>", lambda e: self.proj_go(self.cb_proj.current()))
+        for t, d, tt in (("◀", -1, "Móng trước"), ("▶", 1, "Móng sau")):
+            b = ttk.Button(pj, text=t, width=3, style="Small.TButton", command=lambda d=d: self.proj_go(self.proj_i + d))
+            b.pack(side="left", padx=(4, 0))
+            Tip(b, tt, "Chuyển sang móng " + ("trước" if d < 0 else "sau") + " trong dự án.")
+        self.l_proj = tk.Label(pj, text="", background=P["bg2"], foreground=P["text"], font=uk.font(0, mono=True))
+        self.l_proj.pack(side="left", padx=12)
+        self.l_pfile = tk.Label(pj, text="", background=P["bg2"], foreground=P["muted"], font=uk.font(-1))
+        self.l_pfile.pack(side="right", padx=12)
+
+    def _left_panel(self, left):
+        hd = tk.Frame(left, background=P["bg"])
+        hd.pack(side="top", fill="x", padx=16, pady=(14, 8))
+        tk.Label(hd, text="THÔNG SỐ ĐẦU VÀO", background=P["bg"], foreground=P["muted"],
+                 font=uk.font(-1, True)).pack(anchor="w")
+        self.l_xls = tk.Label(hd, text="", background=P["bg"], foreground=P["text"], font=uk.font(1, True),
+                              anchor="w", justify="left")
+        self.l_xls.pack(anchor="w", pady=(2, 0))
+        tk.Frame(left, background=P["line"], height=1).pack(side="top", fill="x")
+        # lỗi / cảnh báo số liệu: khung dưới panel, chỉ hiện khi có nội dung
+        self.l_err = tk.Label(left, text="", background="#3A1D1D", foreground=P["err"], anchor="w",
+                              justify="left", padx=14, pady=8, font=uk.font(0, True), wraplength=520)
+        body = tk.Frame(left, background=P["bg"])
+        body.pack(side="top", fill="both", expand=True)
+        self._lbody = body
+        # cây điều hướng (thẻ dọc): nhóm thông số + các móng của dự án
+        nav = tk.Frame(body, background=P["bg"], width=184)
+        nav.pack(side="left", fill="y")
+        nav.pack_propagate(False)
+        self.tv_nav = ttk.Treeview(nav, style="Nav.Treeview", show="tree", selectmode="browse")
+        self.tv_nav.pack(fill="both", expand=True, padx=(8, 0), pady=10)
+        self.tv_nav.column("#0", width=176)
+        self.tv_nav.tag_configure("root", foreground=P["muted"], font=uk.font(-1, True))
+        self.tv_nav.tag_configure("sec", foreground=P["text"])
+        self.tv_nav.tag_configure("file", foreground=P["text"], font=uk.font(-1, mono=True))
+        self.tv_nav.insert("", "end", "g", text="THÔNG SỐ MÓNG", open=True, tags=("root",))
+        tk.Frame(body, background=P["line"], width=1).pack(side="left", fill="y")
+        self._scroll_left = uk.Scrolled(body)
+        self._scroll_left.pack(side="left", fill="both", expand=True)
+        self._form(self._scroll_left.body)
+        self.tv_nav.bind("<<TreeviewSelect>>", lambda e: self._nav())
+
+    def _right_panel(self, right):
+        top = tk.Frame(right, background=P["bg2"])
         top.pack(side="top", fill="x")
-        ttk.Label(top, text="XEM TRƯỚC BẢN IN", style="Info2.TLabel").pack(side="left", padx=(0, 12))
-        self.v_page = tk.StringVar(value="Tờ 1")
-        self.cb_page = ttk.Combobox(top, textvariable=self.v_page, state="readonly", width=8, values=["Tờ 1"])
-        self.cb_page.pack(side="left")
-        self.cb_page.bind("<<ComboboxSelected>>", lambda e: self._show_page(self.cb_page.current()))
-        ttk.Button(top, text="Vừa khung", command=self.zoom_fit, style="Small.TButton").pack(side="left", padx=(6, 2))
-        ttk.Button(top, text="+", width=3, command=lambda: self.zoom_by(1.25), style="Small.TButton").pack(side="left")
-        ttk.Button(top, text="−", width=3, command=lambda: self.zoom_by(0.8), style="Small.TButton").pack(side="left", padx=(2, 0))
-        self.l_state = ttk.Label(top, text="", style="Sub.TLabel")
-        self.l_state.pack(side="left", padx=10)
-        self.pv = tk.Canvas(tab1, background=C["stage"], highlightthickness=0)
+        row = tk.Frame(top, background=P["bg2"])
+        row.pack(side="top", fill="x", padx=14, pady=10)
+        self.seg_view = uk.Segmented(row, ["Bản in (PDF)", "Mô hình 3D"], command=lambda i: self._view(i))
+        self.seg_view.pack(side="left")
+        self._pg_box = tk.Frame(row, background=P["bg2"])
+        self._pg_box.pack(side="left", padx=(18, 0))
+        tk.Label(self._pg_box, text="TỜ", background=P["bg2"], foreground=P["dim"],
+                 font=uk.font(-1, True)).pack(side="left", padx=(0, 8))
+        self.seg_page = uk.Segmented(self._pg_box, ["Tờ 1"], command=self._show_page, pad=12)
+        self.seg_page.pack(side="left")
+        for t, cmd, tt in (("−", lambda: self.zoom_by(0.8), "Thu nhỏ"), ("+", lambda: self.zoom_by(1.25), "Phóng to"),
+                           ("⤢", self.zoom_fit, "Vừa khung")):
+            b = tk.Label(self._pg_box, text=t, background=P["bg2"], foreground=P["text"], font=uk.font(3),
+                         width=2, cursor="hand2")
+            b.pack(side="left", padx=(10 if tt == "Thu nhỏ" else 2, 0))
+            uk.hover(b, P["bg2"], P["bg3"])
+            b.bind("<ButtonRelease-1>", lambda e, c=cmd: c())
+            Tip(b, tt)
+        self.l_state = tk.Label(row, text="", background=P["bg2"], foreground=P["muted"], font=uk.font(-1, mono=True))
+        self.l_state.pack(side="right")
+        tk.Frame(right, background=P["line"], height=1).pack(side="top", fill="x")
+        host = tk.Frame(right, background=P["stage"])
+        host.pack(fill="both", expand=True)
+        self._pdf_fr = tk.Frame(host, background=P["stage"])
+        self.pv = tk.Canvas(self._pdf_fr, background=P["stage"], highlightthickness=0)
         self.pv.pack(fill="both", expand=True)
+        self.v3d = View3D(host, APP_NAME, C)
+        self._view_i = -1
+        self._view(0)
         self.pv.bind("<Configure>", lambda e: self._redraw())
         self.pv.bind("<ButtonPress-1>", self._press)
         self.pv.bind("<B1-Motion>", self._motion)
@@ -495,16 +466,60 @@ class App(tk.Tk):
         self.pv.bind("<ButtonPress-3>", self._context)
         self.pv.bind("<Motion>", self._hover)
 
+    def _view(self, i, sync=False):
+        """0: bản in (PDF), 1: mô hình 3D."""
+        if sync:
+            self.seg_view.select(i)
+        if i == self._view_i:
+            return
+        self._view_i = i
+        if i == 1:
+            self._pdf_fr.pack_forget()
+            self.v3d.pack(fill="both", expand=True)
+            self._pg_box.pack_forget()
+            self.v3d.refresh()
+        else:
+            self.v3d.pack_forget()
+            self._pdf_fr.pack(fill="both", expand=True)
+            self._pg_box.pack(side="left", padx=(18, 0))
 
-        st = tk.Frame(self, background=C["navy"])
-        st.pack(side="bottom", fill="x", before=pw)
-        self._cr = tk.Label(st, text=_meta.credit(), background=C["navy"], foreground=C["stitch"],
-                            font=(f[0], f[1] - 1, "bold"), padx=10, pady=3)
-        self._cr.pack(side="left")
-        tk.Frame(st, background="#2E4570", width=1).pack(side="left", fill="y", pady=3)
-        self.l_msg = tk.Label(st, text=APP_DESC, background=C["navy"], foreground="#D6D8DC", anchor="w",
-                              font=(f[0], f[1] - 1), padx=10, pady=3)
-        self.l_msg.pack(side="left", fill="x")
+    def _set_pages(self, n):
+        self.seg_page.set_items([f"Tờ {i + 1}" for i in range(max(1, n))], min(self.page_i, max(0, n - 1)))
+
+    def _flow(self, ok):
+        """Trạng thái quy trình trên dải tiêu đề: bản vẽ đã khớp số liệu hay cần chạy tính toán."""
+        try:
+            self.l_flow.config(text="●  Bản vẽ đã cập nhật" if ok else "●  Cần chạy tính toán",
+                               foreground=P["ok"] if ok else P["warn"])
+        except (AttributeError, tk.TclError):
+            pass
+
+    def run_calc(self):
+        """Nút CHẠY TÍNH TOÁN: kiểm tra số liệu -> tính -> dựng bản vẽ; số liệu sai thì báo ở panel trái."""
+        if self._update_info() is None:
+            self.l_msg.config(text="Số liệu chưa hợp lệ - xem thông báo đỏ ở panel thông số.")
+            return
+        self.preview()
+
+    def check_data(self):
+        p = self._update_info()
+        if p is not None:
+            self.l_msg.config(text="Số liệu hợp lệ." + ("" if not self.l_err.cget("text") else " Có cảnh báo."))
+
+    def _nav(self):
+        sel = self.tv_nav.selection()
+        if not sel:
+            return
+        k = sel[0]
+        if k.startswith("s"):
+            for i, fr in enumerate(self._secs):
+                fr.pack_forget() if f"s{i + 1}" != k else fr.pack(side="top", fill="both", expand=True,
+                                                                  padx=18, pady=(14, 18))
+            self._scroll_left.top()
+        elif k.startswith("f:"):
+            i = int(k[2:])
+            if i != self.proj_i:
+                self.proj_go(i)
 
     def _inside(self, w, root):
         while w is not None:
@@ -527,7 +542,7 @@ class App(tk.Tk):
             self.zoom_by(1.15 if delta > 0 else 1 / 1.15, e)
         elif self._inside(w, self.v3d.cv):
             self.v3d.wheel(e, delta)
-        elif self._inside(w, self._scroll_left.master):
+        elif self._inside(w, self._scroll_left):
             step = -1 if delta > 0 else 1
             n = max(1, abs(int(delta / 120)))
             self._scroll_left.yview_scroll(step * n, "units")
@@ -539,113 +554,97 @@ class App(tk.Tk):
         return v
 
     def _form(self, body):
-        r = 0
+        """4 nhóm thông số (thẻ dọc bên trái chọn nhóm), mỗi nhóm là bảng nhập dạng bảng tính."""
+        self._secs = []
+        V = self._var
 
-        colors = iter(C["sections"])
+        def sec(no, title, sub):
+            fr = tk.Frame(body, background=P["bg"])
+            self._secs.append(fr)
+            self.tv_nav.insert("g", "end", f"s{no}", text=f"  {no}   {title}", tags=("sec",))
+            hd = tk.Frame(fr, background=P["bg"])
+            hd.grid(row=0, column=0, sticky="we", pady=(0, 12))
+            tk.Label(hd, text=f"{no}. {title.upper()}", background=P["bg"], foreground="#FFFFFF",
+                     font=uk.font(3, True)).pack(side="left")
+            tk.Label(fr, text=sub, background=P["bg"], foreground=P["muted"], font=uk.font(-1), anchor="w",
+                     justify="left", wraplength=470).grid(row=1, column=0, sticky="we", pady=(0, 10))
+            fr.columnconfigure(0, weight=1)
+            return fr, hd
 
-        def head(t):
-            nonlocal r
-            col = next(colors)
-            h = tk.Frame(body, background=col)
-            h.grid(row=r, column=0, columnspan=4, sticky="we", pady=(12, 4))
-            tk.Label(h, text=t.upper(), background=col, foreground="#FFFFFF",
-                     font=(self._f[0], self._f[1], "bold"), padx=8, pady=3).pack(side="left")
-            r += 1
-            return h, col
+        def grid(fr, r, heads=("THÔNG SỐ", "GIÁ TRỊ"), widths=(3, 1), pady=(0, 16)):
+            hold = tk.Frame(fr, background=P["bg"])
+            hold.grid(row=r, column=0, sticky="we", pady=pady)
+            g = uk.SheetGrid(hold, heads, widths)
+            g.pack(fill="x")
+            return g, hold
 
-        def row(lbl, key, w=12, values=None):
-            nonlocal r
-            ttk.Label(body, text=lbl).grid(row=r, column=0, sticky="w", padx=(10, 4), pady=1)
-            if values:
-                e = ttk.Combobox(body, textvariable=self._var(key), values=values, width=w - 2)
-            else:
-                e = ttk.Entry(body, textvariable=self._var(key), width=w)
-            e.grid(row=r, column=1, columnspan=3, sticky="w", pady=1)
-            r += 1
-            return e
+        def ent(key, w=12, values=None, ro=False):
+            return (self.vars[key] if key in self.vars else V(key), values, ro, w)
 
-        head("1. Thông tin chung")
-        row("Hình thức cột", "HT", 16, values=model.HT_UI)
-        row("Loại cột", "COT", 16)
-        row("Tên móng (trống = tự đặt)", "TENMONG", 20)
-        row("Giai đoạn thiết kế", "GD", 12, values=STAGES)
-        row("Mã bản vẽ ghi chú chung", "CODE", 26)
-        row("Mã số bản vẽ (khung tên)", "MABV", 26)
-        row("Bê tông móng", "BTM", 8)
-        row("Bê tông lót", "BTL", 8)
-        row("Bu lông neo", "BLN", 16, values=model.BOLT_NAMES)
-        hh, hcol = head("2. Kích thước")
-        # chế độ móng 2 loại: chọn loại móng ngay trên thanh tiêu đề, vị trí trụ, cao độ thiết kế
-        # (ẩn ở chế độ 4 trụ giống nhau)
+        # 1. thông tin chung
+        fr, _ = sec(1, "Thông tin chung", "Thông tin bản vẽ, vật liệu, bu lông neo. Ô chọn: gõ hoặc chọn trong danh sách.")
+        g, _ = grid(fr, 2)
+        for lbl, key, w, vals in (("Hình thức cột", "HT", 16, model.HT_UI), ("Loại cột", "COT", 18, None),
+                                  ("Tên móng (trống = tự đặt)", "TENMONG", 18, None),
+                                  ("Giai đoạn thiết kế", "GD", 16, STAGES),
+                                  ("Mã bản vẽ ghi chú chung", "CODE", 18, None),
+                                  ("Mã số bản vẽ (khung tên)", "MABV", 18, None), ("Bê tông móng", "BTM", 18, None),
+                                  ("Bê tông lót", "BTL", 18, None), ("Bu lông neo", "BLN", 16, model.BOLT_NAMES)):
+            g.add(lbl, [ent(key, w, vals)], justify="left")
+        # 2. kích thước
+        fr, hd = sec(2, "Kích thước", "Kích thước móng (m). Dán cả cột số từ Excel: chọn ô đầu rồi Ctrl+V.")
         self._mixw = []
         self.v_ti = tk.StringVar()
-        self.cb_ti = ttk.Combobox(hh, textvariable=self.v_ti, width=22, state="readonly")
+        self.cb_ti = ttk.Combobox(hd, textvariable=self.v_ti, width=18, state="readonly")
         self.cb_ti.bind("<<ComboboxSelected>>", lambda e: self._switch_type(self.cb_ti.current()))
-        self._tiw = [self.cb_ti, tk.Label(hh, text="Loại móng", background=hcol, foreground="#FFFFFF",
-                                          font=(self._f[0], self._f[1]))]
+        self._tiw = [self.cb_ti, tk.Label(hd, text="Loại móng", background=P["bg"], foreground=P["muted"],
+                                          font=uk.font(-1, True))]
+        g, hold = grid(fr, 2)                               # móng 2 loại: vị trí trụ, cao độ thiết kế
         for k, lbl in (("POS", "Vị trí trụ (1-4 vd 2,3,4)"), ("CD", "Cao độ thiết kế (m)")):
-            lb = ttk.Label(body, text=lbl)
-            lb.grid(row=r, column=0, sticky="w", padx=(10, 4), pady=1)
-            e = ttk.Entry(body, textvariable=self._var(k), width=12)
-            e.grid(row=r, column=1, columnspan=3, sticky="w", pady=1)
-            self._mixw += [lb, e]
-            r += 1
-        # hạ cao độ mặt đất / bậc đáy hố đào chung: mép trên tại tim móng + (x, y), hệ số mái (chung 2 loại)
-        for kx, ky, km, lbl in (("GX", "GY", "GM", "Hạ cao độ mặt đất: x / y (m), mái 1:"),
-                                ("FX", "FY", "FM", "Hạ cao độ đáy hố đào: x / y (m), mái 1:")):
-            lb = ttk.Label(body, text=lbl)
-            lb.grid(row=r, column=0, sticky="w", padx=(10, 4), pady=1)
-            self._mixw.append(lb)
-            for j, k in enumerate((kx, ky, km)):
-                e = ttk.Entry(body, textvariable=self._var(k), width=5)
-                e.grid(row=r, column=1 + j, sticky="w", pady=1)
-                self._mixw.append(e)
-            r += 1
+            g.add(lbl, [ent(k, 12)])
+        self._mixw.append(hold)
+        g, hold = grid(fr, 3, ("HẠ CAO ĐỘ (CHUNG 2 LOẠI)", "x (m)", "y (m)", "mái 1:"), (3, 1, 1, 1))
+        for kx, ky, km, lbl in (("GX", "GY", "GM", "Mặt đất"), ("FX", "FY", "FM", "Đáy hố đào")):
+            g.add(lbl, [ent(kx, 6), ent(ky, 6), ent(km, 6)])
+        self._mixw.append(hold)
+        g, _ = grid(fr, 4, pady=(0, 6))
         self._npw = []
         for k, lbl in DIM_FIELDS:
-            e = row(lbl, k, 8)
+            r = g.add(lbl, [ent(k, 8)])
             if k in ("NPIER", "ROCK"):       # chế độ 2 loại: số trụ theo vị trí trụ; phá đá chưa tính
-                self._npw += [e, body.grid_slaves(row=r - 1, column=0)[0]]
-            if k == "MPIT":              # trình bày hố đào + cách đào (tính khối lượng) ngay dưới mở rộng đáy hố đào
-                cb = row("Trình bày hố đào (hình vẽ)", "PIT_DRAW", 20, values=model.PIT_DRAW_NAMES)
-                cb.configure(state="readonly")
-                self.l_pit = ttk.Label(body, text="", style="Sub.TLabel")
-                self.l_pit.grid(row=r, column=0, columnspan=4, sticky="w", padx=(10, 0))
-                r += 1
-        head("3. Cốt thép (mm)")
-        ttk.Label(body, text="Ø").grid(row=r, column=1, sticky="w")
-        ttk.Label(body, text="@ / số thanh").grid(row=r, column=2, sticky="w")
-        r += 1
+                self._npw.append(r)
+            if k == "MPIT":                  # trình bày hố đào ngay dưới mở rộng đáy hố đào
+                g.add("Trình bày hố đào (hình vẽ)", [ent("PIT_DRAW", 16, model.PIT_DRAW_NAMES, True)])
+        self.l_pit = tk.Label(fr, text="", background=P["bg"], foreground=P["accent_h"], font=uk.font(-1),
+                              anchor="w", justify="left", wraplength=330)
+        self.l_pit.grid(row=5, column=0, sticky="we", pady=(4, 0))
+        # 3. cốt thép
+        fr, _ = sec(3, "Cốt thép", "Đường kính và bước / số thanh (mm). Dán nhiều dòng, nhiều cột từ Excel bằng Ctrl+V.")
+        g, _ = grid(fr, 2, ("THÉP", "Ø (mm)", "@ / SỐ THANH"), (3, 1, 1))
         for lbl, kd, ks in REBAR_FIELDS:
-            ttk.Label(body, text=lbl).grid(row=r, column=0, sticky="w", padx=(10, 4), pady=1)
-            vd = self.vars[kd] if kd in self.vars else self._var(kd)
-            ttk.Entry(body, textvariable=vd, width=5).grid(row=r, column=1, sticky="w")
-            ttk.Entry(body, textvariable=self._var(ks), width=6).grid(row=r, column=2, sticky="w")
-            r += 1
-        ttk.Label(body, text="Thép chủ cổ móng: số thanh / Ø").grid(row=r, column=0, sticky="w", padx=(10, 4), pady=1)
-        ttk.Entry(body, textvariable=self._var("RC_N"), width=5).grid(row=r, column=1, sticky="w")
-        ttk.Entry(body, textvariable=self._var("RC_D"), width=6).grid(row=r, column=2, sticky="w")
-        r += 1
-        row("Số lớp lưới đầu trụ", "RL_N", 5)
-        row("Lớp BT bảo vệ đáy móng (mm)", "COVER_B", 6)
-        row("Lớp BT bảo vệ còn lại (mm)", "COVER", 6)
-        row("Dự phòng thép (%)", "DP", 6)
-        head("4. Bản vẽ")
-        ttk.Label(body, text="Tỷ lệ tờ 1 (A-A, mặt bằng) 1/").grid(row=r, column=0, sticky="w", padx=(10, 4))
-        self._var("SCALE").trace_add("write", lambda *a: self._remember_scale())
-        ttk.Combobox(body, textvariable=self.vars["SCALE"], values=[str(s) for s in model.SCALES], width=6,
-                     state="readonly").grid(row=r, column=1, sticky="w")
-        ttk.Button(body, text="Tự chọn", command=self.auto_scale, style="Small.TButton").grid(row=r, column=2, sticky="w")
-        r += 1
+            g.add(lbl, [ent(kd, 6), ent(ks, 6)])
+        g.add("Thép chủ cổ móng: số thanh / Ø", [ent("RC_N", 6), ent("RC_D", 6)])
+        g, _ = grid(fr, 3)
+        for lbl, key in (("Số lớp lưới đầu trụ", "RL_N"), ("Lớp BT bảo vệ đáy móng (mm)", "COVER_B"),
+                         ("Lớp BT bảo vệ còn lại (mm)", "COVER"), ("Dự phòng thép (%)", "DP")):
+            g.add(lbl, [ent(key, 8)])
+        # 4. bản vẽ
+        fr, _ = sec(4, "Bản vẽ", "Tỷ lệ các hình (Tự động = chương trình chọn) và cách trình bày.")
+        g, _ = grid(fr, 2)
+        V("SCALE").trace_add("write", lambda *a: self._remember_scale())
+        g.add("Tỷ lệ tờ 1 (A-A, mặt bằng) 1/", [ent("SCALE", 8, [str(s) for s in model.SCALES], True)])
         for k, lbl in TL_FIELDS:                   # tỷ lệ từng hình tờ thép: chọn trong danh sách hoặc gõ số
-            row(lbl, k, 10, values=TL_VALUES)
-        self._var("SONGNGU").trace_add("write", lambda *a: self._songngu())
-        cb = ttk.Checkbutton(body, text="Song ngữ Việt - Anh (dòng tiếng Anh dưới dòng tiếng Việt)",
-                             variable=self.vars["SONGNGU"], onvalue="1", offvalue="0")
-        cb.grid(row=r, column=0, columnspan=3, sticky="w", padx=(10, 4), pady=(3, 1))
-        Tip(cb, "Ghi thêm tiếng Anh cho tên hình, ghi chú, chú thích thép, bảng, khung tên và mặt bằng 1:1.\n"
-                "Giữ nguyên khi mở file Excel khác và khi xuất đồng loạt.")
-        r += 1
+            g.add(lbl, [ent(k, 10, TL_VALUES)])
+        bt = ttk.Button(fr, text="⤢  Tự chọn tỷ lệ tờ 1", style="Small.TButton", command=self.auto_scale)
+        bt.grid(row=3, column=0, sticky="w", pady=(0, 16))
+        V("SONGNGU").trace_add("write", lambda *a: self._songngu())
+        tg = uk.Toggle(fr, "Song ngữ Việt - Anh", self.vars["SONGNGU"],
+                       bg=P["bg"])
+        tg.grid(row=4, column=0, sticky="w")
+        Tip(tg, "Song ngữ Việt - Anh", "Ghi thêm tiếng Anh cho tên hình, ghi chú, chú thích thép, bảng, khung tên và "
+                                       "mặt bằng 1:1. Giữ nguyên khi mở file Excel khác và khi xuất đồng loạt.")
+        self.tv_nav.selection_set("s1")
+        self._secs[0].pack(side="top", fill="both", expand=True, padx=18, pady=(14, 18))
 
     # ------------------------------------------------------------ dữ liệu
     def _fill(self):
@@ -678,7 +677,7 @@ class App(tk.Tk):
             else:
                 v.set(str(p.get(k, "")))
         self._filling = False
-        self.l_xls.config(text=f"Excel: {self.xls or '(chưa chọn)'}")
+        self.l_xls.config(text=os.path.basename(self.xls) if self.xls else "(chưa mở file Excel)")
         self.l_frame.config(text=f"Khung tên: {os.path.basename(self.frame_path) if self.frame_path else '(khung A3 đơn giản)'}")
         self._update_info()
 
@@ -730,6 +729,7 @@ class App(tk.Tk):
         """Số liệu / bố trí đã thay đổi: bản vẽ hiện có không còn mới."""
         self.ver += 1
         self.dirty = True
+        self._flow(False)
 
     def _changed(self):
         if getattr(self, "_filling", False):
@@ -748,9 +748,11 @@ class App(tk.Tk):
         self._update_info()
 
     def _set_err(self, text):
-        self.l_err.config(text=text)
+        self.l_err.config(text=text.replace("   [", "\n[") if text else "",
+                          background="#3A1D1D" if text.startswith("[!]") else "#332B1A",
+                          foreground=P["err"] if text.startswith("[!]") else P["warn"])
         if text:
-            self.l_err.pack(side="top", fill="x", after=self._info_bar)
+            self.l_err.pack(side="bottom", fill="x", before=self._lbody)
         else:
             self.l_err.pack_forget()
 
@@ -914,6 +916,14 @@ class App(tk.Tk):
             self.read_excel(out[self.proj_i])
 
     def _proj_refresh(self):
+        tv = self.tv_nav                            # cây điều hướng: các móng của dự án
+        if tv.exists("p"):
+            tv.delete("p")
+        if self.project:
+            tv.insert("", "end", "p", text=f"DỰ ÁN ({len(self.project)} MÓNG)", open=True, tags=("root",))
+            for k, f in enumerate(self.project):
+                tv.insert("p", "end", f"f:{k}", text=f"{'▸' if k == self.proj_i else ' '} {k + 1}. "
+                          f"{os.path.splitext(os.path.basename(f))[0]}", tags=("file",))
         if not self.project:
             self._proj_bar.pack_forget()
             return
@@ -923,7 +933,7 @@ class App(tk.Tk):
         self.l_pfile.config(text=("Dự án: " + os.path.basename(self.project_file)) if self.project_file
                             else "Dự án chưa lưu (Dự án > Lưu dự án thành...)")
         if not self._proj_bar.winfo_ismapped():
-            self._proj_bar.pack(side="top", fill="x", before=self._info_bar)
+            self._proj_bar.pack(side="top", fill="x", after=self.rb)
 
     def proj_go(self, i):
         if not self.project:
@@ -1062,8 +1072,8 @@ class App(tk.Tk):
             self.pending = {}
             if self.l_msg.cget("text").startswith("Đã dịch chuyển"):
                 self.l_msg.config(text="")
-            vals = [f"Tờ {i + 1}" for i in range(len(imgs))]
-            self.cb_page.config(values=vals)
+            self._flow(not self.dirty)
+            self._set_pages(len(imgs))
             self._show_page(min(self.page_i, len(imgs) - 1))
             self.l_state.config(text=f"{len(imgs)} tờ A3 - tỷ lệ 1/{res.geo.den}")
         ns = lexport.n_sheets(p) if "TYPES" in p else model.n_sheets(p)
@@ -1096,7 +1106,8 @@ class App(tk.Tk):
             if self.dirty:                         # số liệu đổi trong lúc dựng -> dựng lại
                 return self._ensure_fresh(then)
             self.pending = {}
-            self.cb_page.config(values=[f"Tờ {i + 1}" for i in range(len(imgs))])
+            self._set_pages(len(imgs))
+            self._flow(True)
             self._show_page(min(self.page_i, len(imgs) - 1))
             then()
         self._render(p, done)
@@ -1204,7 +1215,7 @@ class App(tk.Tk):
         if not self.pages:
             return
         self.page_i = max(0, i)
-        self.v_page.set(f"Tờ {self.page_i + 1}")
+        self.seg_page.select(self.page_i)
         self._redraw()
 
     def zoom_fit(self):
@@ -1255,8 +1266,8 @@ class App(tk.Tk):
         cw, ch = self.pv.winfo_width(), self.pv.winfo_height()
         x0 = max(10, (cw - w) // 2)
         y0 = max(10, (ch - h) // 2)
-        self.pv.create_rectangle(x0 + 4, y0 + 4, x0 + w + 4, y0 + h + 4, fill="#081530", outline="", tags="bg")
-        self.pv.create_rectangle(x0, y0, x0 + w, y0 + h, fill="#FFFFFF", outline="", tags="bg")
+        self.pv.create_rectangle(x0 + 4, y0 + 4, x0 + w + 4, y0 + h + 4, fill="#CFCFCF", outline="", tags="bg")
+        self.pv.create_rectangle(x0, y0, x0 + w, y0 + h, fill="#FFFFFF", outline="#B0B0B0", tags="bg")
         self.pv.configure(scrollregion=(0, 0, max(cw, w + 20), max(ch, h + 20)))
         self._geom = (x0, y0, w / export.PAGE_W)
         self._zs = (z, w, h)
@@ -1669,12 +1680,12 @@ class BatchDialog(tk.Toplevel):
         ttk.Button(f, text="Chọn...", command=self.pick_out).grid(row=4, column=2)
         ttk.Label(f, text="(để trống = thư mục con XUAT trong thư mục dự án / thư mục gốc của dự án; tên file = tên file Excel; dùng khung "
                           "tên, cấu hình khung và vị trí đã sắp xếp của từng file như khi mở trong app)",
-                  wraplength=820, justify="left", foreground="#555").grid(row=5, column=0, columnspan=3, sticky="w")
+                  wraplength=820, justify="left", foreground=P["muted"]).grid(row=5, column=0, columnspan=3, sticky="w")
         bot = ttk.Frame(f)
         bot.grid(row=6, column=0, columnspan=3, sticky="we", pady=(8, 0))
         self.pb = ttk.Progressbar(bot, mode="determinate")
         self.pb.pack(side="left", fill="x", expand=True)
-        self.b_run = ttk.Button(bot, text="Xuất đồng loạt", command=self.run)
+        self.b_run = ttk.Button(bot, text="Xuất đồng loạt", command=self.run, style="Primary.TButton")
         self.b_run.pack(side="left", padx=6)
         self.b_stop = ttk.Button(bot, text="Dừng", command=self.stop, state="disabled")
         self.b_stop.pack(side="left")
@@ -1944,7 +1955,7 @@ class ExportAllDialog(tk.Toplevel):
         bf = ttk.Frame(f)
         bf.grid(row=r + 2, column=0, columnspan=3, sticky="e", pady=(12, 0))
         ttk.Button(bf, text="Chọn tất cả", command=lambda: [v.set(True) for v in self.v.values()]).pack(side="left")
-        ttk.Button(bf, text="Xuất", command=self.ok).pack(side="left", padx=6)
+        ttk.Button(bf, text="Xuất", command=self.ok, style="Primary.TButton").pack(side="left", padx=6)
         ttk.Button(bf, text="Huỷ", command=self.destroy).pack(side="left")
 
     def pick(self):

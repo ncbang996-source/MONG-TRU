@@ -27,7 +27,7 @@ Khi bắt đầu app mới với Claude Code, đưa cho phiên mới:
 Excel (sheet TONG HOP)
    │  model.read_excel()          đọc ô -> dict p (đơn vị m, Ø/@ theo mm)
    ▼
-p (dict thông số)  ◄──── giao diện app.py sửa p (form bên trái)
+p (dict thông số)  ◄──── giao diện app.py sửa p (bảng nhập panel trái)
    │  model.validate() / model.warnings()
    ▼
 Geo(p)  (geom.py)                 toàn bộ hình học + bố trí thép + bảng thống kê (g.kl)
@@ -62,6 +62,7 @@ Nguyên tắc:
 | `mongban/sheet1.py`, `sheet2.py` | Nội dung từng tờ bản vẽ | **Viết mới** (tham khảo cách dàn trang, gióng, tag) |
 | `mongban/kl_excel.py` | Excel khối lượng: THONG SO (tên định danh `TS_...`), KHOI LUONG (công thức + diễn giải), TONG KE | Dùng lại khung, viết lại công thức |
 | `app.py` | Giao diện Tkinter: form, xem trước, zoom, kéo thả, hoàn tác, tab 3D, xuất | Dùng lại, đổi `DIM_FIELDS`, `REBAR_FIELDS`, tên app |
+| `mongtru/uikit.py` | Bộ điều khiển giao diện CAD/CAE (1.2.0): theme tối, ribbon, nút viên thuốc, bảng nhập dạng bảng tính (dán từ Excel), công tắc | **Dùng nguyên** (xem QUY_TAC_CHUNG mục 2.1) |
 | `tests/smoke.py` | Kiểm tra nhanh: đọc Excel mẫu, so khối lượng, dựng PDF/DXF/Excel | Viết lại số đối chiếu |
 | `tools/render_preview.py` | Render PNG xem trước (không cần giao diện) | Dùng nguyên |
 | `tools/check_kl_excel.py` | Đối chiếu công thức Excel với chương trình qua LibreOffice | Dùng lại, đổi bộ thông số thử |

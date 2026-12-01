@@ -56,3 +56,7 @@ nhánh này; lấy lại đúng mã nguồn lúc đó: `git checkout ban-on-dinh
 - Chế độ song ngữ (mặc định tắt, `SONGNGU`): tắt thì bản vẽ như cũ. Bật thì thêm dòng tiếng Anh (`mongtru/i18n.py`),
   tên hình 4 dòng (Việt 4 mm gạch chân, Anh 3,4 mm, TL, SCALE), tờ 1 / tờ thép chừa thêm `model.BI_DH` = 7 mm cho mỗi
   tên hình; tỷ lệ tự chọn đòi đủ chỗ thật; 2 tag đai cách 11 mm; bảng thống kê thép tờ 2 hạ 3 mm.
+
+## Phiên bản 1.2.0 (người dùng yêu cầu)
+- Chỉ làm lại giao diện (`mongtru/uikit.py`, phần dựng giao diện trong `app.py`) và số phiên bản; logic tính, khối
+  lượng, bản vẽ không đổi (`tests/regression.py` = 0 chỗ khác).
