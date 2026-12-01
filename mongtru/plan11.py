@@ -10,7 +10,7 @@ import math
 
 from ezdxf.enums import TextEntityAlignment
 
-from . import cad, model
+from . import cad, i18n, model
 from .geom import Geo
 from .sheet1 import T_AXIS, T_BISECT, T_ROUTE
 
@@ -67,10 +67,21 @@ def draw(doc, data, xr=-10.0, ym=148.5):
         if lay == "TRUC":
             e_.dxf.ltscale = 0.025                      # kiểu nét trục định nghĩa theo mm giấy -> theo m
 
-    def tx(s, x, y, h=H_TXT, al=TextEntityAlignment.MIDDLE_CENTER, bold=False, rot=0.0):
+    bi = bool(data.get("SONGNGU"))
+
+    def tx(s, x, y, h=H_TXT, al=TextEntityAlignment.MIDDLE_CENTER, bold=False, rot=0.0, gap=None):
+        """Chữ layer CHU; song ngữ: dòng tiếng Anh (0.85h) cách gap (mặc định 1.3h) phía dưới chữ."""
         t = msp.add_text(s, height=h, rotation=rot, dxfattribs={"layer": "CHU", "width": cad.WIDTH,
                                                                 "style": cad.STYLE_B if bold else cad.STYLE})
         t.set_placement(A(x, y), align=al)
+        e = i18n.en(s) if bi else None
+        if e:
+            gp = 1.3 * h if gap is None else gap
+            ra = math.radians(rot)
+            tx_en = msp.add_text(e, height=i18n.h_en(h), rotation=rot,
+                                 dxfattribs={"layer": "CHU", "width": cad.WIDTH,
+                                             "style": cad.STYLE_B if bold else cad.STYLE})
+            tx_en.set_placement(A(x + gp * math.sin(ra), y - gp * math.cos(ra)), align=al)
 
     def vee(x1, y1, x2, y2):
         """Mũi tên chữ V tại (x2, y2) - như tờ in (đầu 1.2 x 1.6 mm giấy ở 1:100)."""
@@ -110,7 +121,7 @@ def draw(doc, data, xr=-10.0, ym=148.5):
             for by in (-1, 1):
                 msp.add_circle(A(cx + bx * o, cy + by * o), r, dxfattribs={"layer": "CHU"})
         msp.add_blockref("BLN", A(cx, cy), dxfattribs={"layer": "CHU"})              # chân móng = tim cụm bu lông
-        tx(f"TRỤ {q}: {name}", xc, yc + sy * (B + ml + 0.2))           # phía ngoài bản đế (khe giữa 2 trụ có thể hẹp)
+        tx(f"TRỤ {q}: {name}", xc, yc + sy * (B + ml + 0.2) + (0.26 if bi and sy > 0 else 0.0))           # phía ngoài bản đế (khe giữa 2 trụ có thể hẹp)
         # số trụ cho app san gạt (trùng tag Mk của khối IFC "Móng trụ k"): trong ô bản đế, dải vát phía ngoài (xa
         # block BLN ở tim cụm bu lông), chữ đứng, không xoay -> copy / xoay mặt bằng thì chữ đi theo chân
         t = msp.add_text(f"M{q}", height=0.25, dxfattribs={"layer": "TEN TRU", "width": cad.WIDTH,
@@ -132,7 +143,7 @@ def draw(doc, data, xr=-10.0, ym=148.5):
     msp.add_lwpolyline([A(-hb, -hb), A(hb, -hb), A(hb, hb), A(-hb, hb)], close=True,
                        dxfattribs={"layer": "HINH THUC", "linetype": "MB_DASH_M"})
     tx(f"ĐƯỜNG BAO ĐỀN BÙ (CÁCH MÉP BÊ TÔNG MÓNG 0.5 m): {a_db:.2f} x {a_db:.2f} = {a_db * a_db:.2f} m²",
-       0.0, e + 0.25)
+       0.0, e + (0.45 if bi else 0.25))
     # tim móng: block TIM TRU gốc (0,0), hình bên trong ở toạ độ thật -> chèn tại 0,0
     rc = 0.15
     nm = "TIM TRU"
@@ -162,22 +173,22 @@ def draw(doc, data, xr=-10.0, ym=148.5):
         sn, cs = math.sin(dlt), math.cos(dlt)
         vee(0.0, 0.0, -lh * sn, lh * cs)
         vee(0.0, 0.0, -lh * sn, -lh * cs)
-        tx(T_ROUTE, -a * sn - 0.24 * cs, a * cs - 0.24 * sn, rot=100.0)
+        tx(T_ROUTE, -a * sn - 0.24 * cs, a * cs - 0.24 * sn, rot=100.0, gap=0.48)
     elif ht == 2:
         vee(0.0, 0.0, 0.0, -lh)
-        tx(T_ROUTE, -0.24, -a, rot=90.0)
+        tx(T_ROUTE, -0.24, -a, rot=90.0, gap=0.48)
     elif ht == model.HT_90:                                      # néo góc 90°: lên và sang trái, không phân giác
         vee(0.0, 0.0, 0.0, lh)
-        tx(T_ROUTE, -0.24, a, rot=90.0)
+        tx(T_ROUTE, -0.24, a, rot=90.0, gap=0.48)
         vee(0.0, 0.0, -lh, 0.0)
-        tx(T_ROUTE, -a, 0.24)
+        tx(T_ROUTE, -a, 0.24, gap=0.48)
     else:
         vee(0.0, 0.0, 0.0, -lh)
         vee(0.0, 0.0, 0.0, lh)
-        tx(T_ROUTE, -0.24, a, rot=90.0)
+        tx(T_ROUTE, -0.24, a, rot=90.0, gap=0.48)
     if ht in model.HT_BISECT:
         vee(0.0, 0.0, -lx, 0.0)
-        tx(T_BISECT, -lx + 0.25, 0.16, al=TextEntityAlignment.LEFT)
+        tx(T_BISECT, -lx + 0.25, 0.16, al=TextEntityAlignment.LEFT, gap=0.46)
     # kích thước: mép bản đế - tim cột - tim cột - mép bản đế, tổng (dưới và trái)
     for axis in (0, 1):
         cs = sorted({round(c, 6) for c in (xs_ax if axis == 0 else ys_ax)})
@@ -192,12 +203,13 @@ def draw(doc, data, xr=-10.0, ym=148.5):
                 else:
                     dim((-ext, a), (-ext, b), (-off, 0.0), 90)
     tx("MẶT BẰNG MÓNG - TỶ LỆ 1:1 (ĐƠN VỊ BẢN VẼ: m, KÍCH THƯỚC GHI: mm)", 0.0, -e - 2.2, h=0.3, bold=True)
+    ys = (-e - 3.05, -e - 3.75, -e - 4.45) if bi else (-e - 2.75, -e - 3.15, -e - 3.55)   # song ngữ: giãn dòng
     # mã cột (layer COT) và tên móng (layer MONG): ghi nguyên chữ, nhãn bên trái ở layer CHU
     ten = data.get("TENMONG") or (lm.type_name(data) if "TYPES" in data else model.type_name(data))
-    for y, lab, val, lay in ((-e - 2.75, f"CỘT {model.HT_NAMES[int(data.get('HT', 0))]}:", str(data.get("COT", "")), "COT"),
-                             (-e - 3.15, "MÓNG:", str(ten), "MONG")):
+    for y, lab, val, lay in ((ys[0], f"CỘT {model.HT_NAMES[int(data.get('HT', 0))]}:", str(data.get("COT", "")), "COT"),
+                             (ys[1], "MÓNG:", str(ten), "MONG")):
         tx(lab, -0.06, y, h=0.25, al=TextEntityAlignment.RIGHT)
         t = msp.add_text(val, height=0.25, dxfattribs={"layer": lay, "width": cad.WIDTH, "style": cad.STYLE})
         t.set_placement(A(0.06, y), align=TextEntityAlignment.LEFT)
-    tx("Gốc toạ độ tại tim móng", 0.0, -e - 3.55)
+    tx("Gốc toạ độ tại tim móng", 0.0, ys[2])
     return ox, oy

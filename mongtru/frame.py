@@ -358,6 +358,21 @@ def _movable(c, f, x, y, w, h, align):
         return c.wp(x, y)
 
 
+# song ngữ: tên bản vẽ 2 dòng tiếng Việt + 2 dòng tiếng Anh trong ô tên (dời so với vị trí cấu hình của ô, mm)
+BI_DY = {"TEN1": 3.45, "TEN1_EN": 0.67, "TEN2": 2.16, "TEN2_EN": -1.09}
+
+
+def bilingual(values: dict, on) -> dict:
+    """Thêm TEN1_EN, TEN2_EN (tên bản vẽ tiếng Anh) khi bật song ngữ."""
+    if on:
+        from . import i18n
+        for f in ("TEN1", "TEN2"):
+            e = i18n.en(values.get(f))
+            if e:
+                values[f + "_EN"] = e
+    return values
+
+
 def place(doc, ox, oy, values: dict, fields: dict, tags: set, c=None):
     """Chèn khung tên tại (ox, oy) và điền thông tin. c: Ctx của tờ -> ô tỷ lệ, số tờ kéo dịch được."""
     msp = doc.modelspace()
@@ -381,11 +396,13 @@ def place(doc, ox, oy, values: dict, fields: dict, tags: set, c=None):
             w = cad.txtw(s_, a["h"]) * a["width"] / cad.WIDTH
             t.set_placement(_movable(c, f, a["x"], a["y"], w, a["h"], "L") or (ox + a["x"], oy + a["y"]))
             done.add(f)
+    bi = any(k.endswith("_EN") for k in values)
     for f, v in values.items():
-        if f in done or f not in fields or not v:
+        fk = f[:-3] if f.endswith("_EN") else f
+        if f in done or fk in done or fk not in fields or not v:
             continue
-        cfg = fields[f]
-        h = float(cfg.get("h", 2.0))
+        cfg = fields[fk]
+        h = float(cfg.get("h", 2.0)) * (0.85 if fk != f else 1.0)
         bold = bool(cfg.get("bold"))
         w = cad.txtw(v, h, bold)
         wmax = float(cfg.get("wmax", 0) or 0)
@@ -396,6 +413,6 @@ def place(doc, ox, oy, values: dict, fields: dict, tags: set, c=None):
         ak = cfg.get("align", "L")
         al = {"MC": A.MIDDLE_CENTER, "L": A.LEFT, "C": A.CENTER, "R": A.RIGHT}.get(ak, A.LEFT)
         t = msp.add_text(v, height=h, dxfattribs={"layer": "CHU", "style": cad.STYLE_B if bold else cad.STYLE, "width": cad.WIDTH})
-        x, y = float(cfg["x"]), float(cfg["y"])
+        x, y = float(cfg["x"]), float(cfg["y"]) + (BI_DY.get(f, 0.0) if bi and fk + "_EN" in values else 0.0)
         t.set_placement(_movable(c, f, x, y, w, h, ak) or (ox + x, oy + y), align=al)
     return ins

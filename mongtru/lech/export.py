@@ -43,10 +43,10 @@ def title_values(mp, den, kind, i, sheet, nsheet) -> dict:
     else:
         t = mp["TYPES"][i]
         pos = ", ".join(str(q) for q in t["POS"])
-        t1 = f"CỐT THÉP MÓNG CỘT {ht} {mp['COT']}"
+        t1 = f"CHI TIẾT THÉP MÓNG CỘT {ht} {mp['COT']}"
         t2 = f"MÓNG {len(t['POS'])}{t['NAME']} (VỊ TRÍ {pos})"
-    return {"TEN1": t1.strip(), "TEN2": t2, "TL": f"1/{den}", "TO": f"{sheet}/{nsheet}",
-            "MABV": mp.get("MABV", ""), "GD": mp.get("GD", "")}
+    return frame.bilingual({"TEN1": t1.strip(), "TEN2": t2, "TL": f"1/{den}", "TO": f"{sheet}/{nsheet}",
+                            "MABV": mp.get("MABV", ""), "GD": mp.get("GD", "")}, mp.get("SONGNGU"))
 
 
 def build(mp: dict, frame_path: str | None = None, fields: dict | None = None, offsets: dict | None = None) -> Result:
@@ -71,7 +71,7 @@ def build(mp: dict, frame_path: str | None = None, fields: dict | None = None, o
         origins.append((ox, 0.0))
         n0 = len(msp)
         den = den1 if kind == "s1" else sheet2.pier_den(gs[i])
-        c = Ctx(doc, msp, ox, 0.0, den1, offsets, f"s{j + 1}")
+        c = Ctx(doc, msp, ox, 0.0, den1, offsets, f"s{j + 1}", bi=mp.get("SONGNGU"))
         frame.place(doc, ox, 0.0, title_values(mp, den, kind, i, j + 1, nsheet), fields, tags, c)
         if kind == "s1":
             ls1.draw(c, mp, gs)

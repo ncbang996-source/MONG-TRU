@@ -68,11 +68,13 @@ def default_params() -> dict:
         "PIT_DRAW": 0.0,    # trình bày hố đào trên hình: 0 = tự động (theo cách tính), 1 = đào chung, 2 = đào riêng
         # tỷ lệ từng hình tờ thép (0 = tự động): bố trí thép trụ, thép bản đế, mặt cắt 1-1, lưới đầu trụ
         "TL_PIER": 0.0, "TL_SLAB": 0.0, "TL_11": 0.0, "TL_MESH": 0.0,
+        "SONGNGU": 0.0,     # 1 = bản vẽ song ngữ Việt - Anh (dòng tiếng Anh dưới dòng tiếng Việt)
     }
 
 
-# thông số giữ lại khi mở file Excel khác: không giữ gì (mã số bản vẽ đọc J7 + K7, lựa chọn trình bày về mặc định)
-KEEP_KEYS = ()
+# thông số giữ lại khi mở file Excel khác: chỉ giữ chế độ song ngữ (mã số bản vẽ đọc J7 + K7, lựa chọn trình bày
+# hố đào về mặc định)
+KEEP_KEYS = ("SONGNGU",)
 PIT_DRAW_NAMES = ["Tự động", "Đào chung 1 hố", "Đào riêng từng trụ"]
 
 
@@ -425,9 +427,15 @@ def warnings(p) -> list:
 # vùng giấy tờ 1 dành cho mặt cắt A-A + mặt bằng (mm), xem sheet1.layout
 PAPER_W = 182.0          # bề rộng mặt cắt A-A (miệng hố)
 PAPER_H = 182.0          # tổng chiều cao mặt cắt (H + lót) + mặt bằng (Bt + Bm + 2 lót)
+BI_DH = 7.0              # song ngữ: tên hình cao thêm (dòng tiếng Anh + tỷ lệ tiếng Anh) - mỗi hình tờ 1
 
 
-def draw_bt(p, den) -> float:
+def paper_h(p) -> float:
+    """Chiều cao dành cho 2 hình tờ 1; song ngữ trừ chỗ cho 2 tên hình cao thêm."""
+    return PAPER_H - (2 * BI_DH if p.get("SONGNGU") else 0.0)
+
+
+def draw_bt(p, den, raw=False) -> float:
     """Khoảng cách tim trụ THỂ HIỆN trên tờ 1 (m) ở tỷ lệ 1/den. Không đủ chỗ thì thu gọn (chữ kích thước vẫn
     ghi giá trị thật), tối thiểu để 2 bản đế và 2 đáy hố đào không chồng nhau."""
     k = 1000.0 / den
@@ -435,16 +443,20 @@ def draw_bt(p, den) -> float:
     side = SLOPE_DRAW * pit_depth(p)
     t = p["B2"] - p["B1"]                     # tim bản đế = tim đỉnh cổ + t
     w = PAPER_W / k - B - 2 * p["MPIT"] - 2 * side - t
-    h = PAPER_H / k - (H(p) + TL) - B - 2 * ML - t
+    h = paper_h(p) / k - (H(p) + TL) - B - 2 * ML - t
     lo = max(B + 0.6, B + 2 * p["MPIT"] + 0.2) - t
+    if raw:
+        return min(w, h)
     return min(bt, max(lo, min(w, h)))
 
 
 def auto_scale(p) -> int:
     """Tỷ lệ mặt cắt A-A và mặt bằng (tờ 1): tỷ lệ lớn nhất trong SCALES vẽ được đúng tỷ lệ (không thu gọn
     khoảng cách tim trụ). Nếu 1/250 vẫn không đủ chỗ thì dùng 1/250 và thu gọn khoảng cách tim trụ (draw_bt)."""
+    bi = bool(p.get("SONGNGU"))
     for d in SCALES:
-        if draw_bt(p, d) >= p["BT"] - 1e-9:
+        # song ngữ: tên hình cao hơn -> đòi đủ chỗ thật (không lấy khoảng tối thiểu 2 bản đế không chồng nhau)
+        if draw_bt(p, d) >= p["BT"] - 1e-9 and (not bi or draw_bt(p, d, raw=True) >= p["BT"] - 1e-9):
             return d
     return SCALES[-1]
 

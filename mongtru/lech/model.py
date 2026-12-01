@@ -20,7 +20,7 @@ QUAD = {1: (-1, 1), 2: (1, 1), 3: (-1, -1), 4: (1, -1)}      # vị trí trụ -
 ROW_OFF = 22                                                  # khối loại 2 lùi xuống 22 dòng so với loại 1
 
 COMMON = ("GD", "COT", "TENMONG", "BTM", "BTL", "CODE", "MABV", "HT", "BT", "SLOPE", "MPIT", "DP", "SCALE",
-          "PIT_DRAW", "GX", "GY", "GM", "FX", "FY", "FM", "BLN")   # bu lông neo: chung 2 loại
+          "PIT_DRAW", "GX", "GY", "GM", "FX", "FY", "FM", "BLN", "SONGNGU")   # bu lông neo: chung 2 loại
 # hạ cao độ mặt đất (2 trụ khác cao độ thiết kế): mép trên chỗ hạ tại tim móng + (GX, GY) (m), mái 1:GM;
 # bậc đáy hố đào chung (2 trụ khác cao độ đáy hố): mép trên bậc tại tim móng + (FX, FY), mái 1:FM
 STEP_DEF = {"GX": 0.0, "GY": 0.0, "GM": 1.0, "FX": 0.0, "FY": 0.0, "FM": 0.5}
@@ -489,7 +489,7 @@ def type_name(mp) -> str:
 
 # ---------------------------------------------------------------------------
 # tỷ lệ tờ 1
-def draw_bt(mp, den) -> float:
+def draw_bt(mp, den, raw=False) -> float:
     """Khoảng cách tim trụ THỂ HIỆN trên tờ 1 (như model.draw_bt, lấy trường hợp bất lợi của 2 loại)."""
     k = 1000.0 / den
     ts = mp["TYPES"]
@@ -498,14 +498,17 @@ def draw_bt(mp, den) -> float:
     hsec = max(z_top(t) for t in ts) - min(z_pit(t) for t in ts)
     bmax = max(t["B"] for t in ts)
     w = (model.PAPER_W - 14.0) / k - side - tmax            # bên phải mặt cắt có thêm kích thước, cao độ trụ phải
-    h = model.PAPER_H / k - hsec - bmax - 2 * model.ML - tmax
+    h = model.paper_h(mp) / k - hsec - bmax - 2 * model.ML - tmax
     lo = max(bmax + 0.6, bmax + 2 * mp["MPIT"] + 0.2) - min(tp(t) for t in ts)
+    if raw:
+        return min(w, h)
     return min(mp["BT"], max(lo, min(w, h)))
 
 
 def auto_scale(mp) -> int:
+    bi = bool(mp.get("SONGNGU"))
     for d in model.SCALES:
-        if draw_bt(mp, d) >= mp["BT"] - 1e-9:
+        if draw_bt(mp, d) >= mp["BT"] - 1e-9 and (not bi or draw_bt(mp, d, raw=True) >= mp["BT"] - 1e-9):
             return d
     return model.SCALES[-1]
 

@@ -98,6 +98,7 @@ def _load(path, base):
         err = lmodel.validate(data)
         if err:
             raise ValueError(err)
+        data["SONGNGU"] = float((base or {}).get("SONGNGU", 0.0) or 0.0)     # chế độ song ngữ theo app
         data["SCALE"] = saved_scale(path) or lmodel.auto_scale(data)
         return data, warn, True
     data, warn = model.read_excel(path, "TONG HOP", model.fresh_params(base or model.default_params()))

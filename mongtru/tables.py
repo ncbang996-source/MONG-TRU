@@ -2,7 +2,7 @@
 Cách trình bày theo app móng bản không dầm."""
 from __future__ import annotations
 
-from . import model
+from . import i18n, model
 from .cad import Ctx, txtw
 from .view import ni, rpl, tie
 
@@ -87,23 +87,60 @@ def shape(c: Ctx, r, x, y, w, h):
         lbl(c, x1 + 3.0, yc - 1.3, ni(d[2]))
 
 
+def _wrap(s, w, th, balance=False):
+    """Ngắt dòng chữ theo bề rộng cột."""
+    lines, cur = [], ""
+    for wd in s.split(" "):
+        t_ = (cur + " " + wd).strip()
+        if cur and txtw(t_, th) > w - 1.5:
+            lines.append(cur)
+            cur = wd
+        else:
+            cur = t_
+    lines.append(cur)
+    if balance and len(lines) == 2:       # 2 dòng: chia cân (vd "LENGTH OF 1" / "BAR (mm)")
+        wd = s.split(" ")
+        best = min(range(1, len(wd)), key=lambda i: max(txtw(" ".join(wd[:i]), th), txtw(" ".join(wd[i:]), th)))
+        a, b = " ".join(wd[:best]), " ".join(wd[best:])
+        if max(txtw(a, th), txtw(b, th)) <= w - 1.5:
+            lines = [a, b]
+    return lines
+
+
 def _head(c: Ctx, tx, ty, cw, hh, heads, th=TH):
+    """Tiêu đề cột; song ngữ: các dòng tiếng Anh (cao 0.85) xếp dưới các dòng tiếng Việt, cả khối canh giữa ô."""
     xs = tx
     for i, w in enumerate(cw):
-        words = heads[i].split(" ")
-        lines, cur = [], ""
-        for wd in words:                  # ngắt dòng tiêu đề theo bề rộng cột
-            t = (cur + " " + wd).strip()
-            if cur and txtw(t, th) > w - 1.5:
-                lines.append(cur)
-                cur = wd
-            else:
-                cur = t
-        lines.append(cur)
-        y0 = ty - hh / 2 + (len(lines) - 1) * 1.35 * th / 2.0
-        for j, t in enumerate(lines):
-            c.txc("BANG", xs + w / 2, y0 - 2.7 * th / 2.0 * j, th, t)
+        lines = [(th, s) for s in _wrap(heads[i], w, th)]
+        e = c.en_of(heads[i])
+        if e:
+            te = i18n.h_en(th)
+            lines += [(te, s) for s in _wrap(e, w, te, True)]
+        ys = [0.0]
+        for (h0, _), (h1, _) in zip(lines, lines[1:]):
+            ys.append(ys[-1] - (1.4 * th if h0 != h1 else 1.35 * h0))
+        y0 = ty - hh / 2 - (ys[0] + ys[-1]) / 2
+        for (h, s), dy in zip(lines, ys):
+            c.txc("BANG", xs + w / 2, y0 + dy, h, s, en=False)
         xs += w
+
+
+def table_title(c: Ctx, x, ty, h, s, just):
+    """Tên bảng trên đỉnh bảng ty (gạch chân); song ngữ: tên tiếng Anh ngay trên đỉnh bảng, tiếng Việt bên trên."""
+    e = c.en_of(s)
+    if not e:
+        c.txj("BANG", x, ty + 2.2 if h < 2.4 else ty + 2.2, h, s, just, underline=True, en=False)
+        return
+    c.txj("BANG", x, ty + 1.2 + 1.3 * h, h, s, just, underline=True, en=False)
+    c.txj("BANG", x, ty + 1.2, i18n.h_en(h), e, just, en=False)
+
+
+def total_label(c: Ctx, x, y):
+    """Chữ CỘNG ở dòng tổng; song ngữ: 'CỘNG /TOTAL'."""
+    c.txj("BANG", x, y, TH, "CỘNG", 0, en=False)
+    e = c.en_of("CỘNG")
+    if e:
+        c.txj("BANG", x + txtw("CỘNG", TH) + 0.6, y, i18n.h_en(TH), "/" + e, 0, en=False)
 
 
 def steel_table(c: Ctx, g, tx, ty, ybot):
@@ -115,7 +152,7 @@ def steel_table(c: Ctx, g, tx, ty, ybot):
     hs = [row_h(r["pos"], base) for r in rows]
     wcol = sum(CW)
     with c.table("table", "Bảng thống kê cốt thép"):
-        c.txj("BANG", tx + wcol / 2, ty + 2.2, 2.5, T_TBL, 1, underline=True)
+        table_title(c, tx + wcol / 2, ty, 2.5, T_TBL, 1)
         c.ln("BANG", tx, ty, tx + wcol, ty)
         c.ln("BANG", tx, ty - hh, tx + wcol, ty - hh)
         y = ty - hh
@@ -143,7 +180,7 @@ def steel_table(c: Ctx, g, tx, ty, ybot):
                 c.txc("BANG", xs + w / 2, ym, TH, v)
                 xs += w
         c.ln("BANG", tx, yend - 6.0, tx + wcol, yend - 6.0)
-        c.txj("BANG", tx + 3.0, yend - 4.2, TH, "CỘNG", 0)
+        total_label(c, tx + 3.0, yend - 4.2)
         c.txc("BANG", tx + wcol - CW[-1] / 2, yend - 3.0, TH, f"{ssum:.2f}")
     return yend - 6.0
 
@@ -217,7 +254,7 @@ def bar_table(c: Ctx, g, tx, ty, pos, ybot=None, rh=BT_RH):
     if ybot is not None:                     # co chiều cao dòng để bảng không tràn
         rh = max(3.6, min(rh, (ty - hh - ybot) / n))
     with c.table(f"bar{pos}", f"Bảng kích thước thanh số {g.sq(pos)}"):
-        c.txj("BANG", tx, ty + 2.2, TH, f"BẢNG KÍCH THƯỚC TỪNG THANH SỐ {g.sq(pos)} (mm)", 0, underline=True)
+        table_title(c, tx, ty, TH, f"BẢNG KÍCH THƯỚC TỪNG THANH SỐ {g.sq(pos)} (mm)", 0)
         c.ln("BANG", tx, ty, tx + wtot, ty)
         c.ln("BANG", tx, ty - hh, tx + wtot, ty - hh)
         xw = tx + cw[0]
@@ -262,6 +299,35 @@ def summary_cols(g):
     return cols
 
 
+T_SUM = "BẢNG TỔNG KÊ KHỐI LƯỢNG CHO 01 VỊ TRÍ MÓNG"
+
+
+def summary_title(c: Ctx, x, y0):
+    e = c.en_of(T_SUM)
+    if not e:
+        c.txj("BANG", x, y0 + 1.6, 2.2, T_SUM, 1, underline=True, en=False)
+        return
+    c.txj("BANG", x, y0 + 4.6, 2.2, T_SUM, 1, underline=True, en=False)
+    c.txj("BANG", x, y0 + 1.6, i18n.h_en(2.2), e, 1, en=False)
+
+
+def summary_heads(c: Ctx, x0, y0, hh, cols):
+    """Tiêu đề 2 dòng + giá trị từng cột bảng tổng kê; song ngữ: cột có chữ thêm 2 dòng tiếng Anh."""
+    xs = x0
+    for col in cols:
+        xm = xs + col[2] / 2
+        e0, e1 = c.en_of(col[0]), c.en_of(col[1])
+        if e0 or e1:
+            for dy, h, s in ((1.9, TH, col[0]), (5.1, TH, col[1]), (8.1, 1.7, e0 or ""), (10.5, 1.7, e1 or "")):
+                if s:
+                    c.txc("BANG", xm, y0 - dy, h, s, en=False)
+        else:
+            c.txc("BANG", xm, y0 - 3.8, TH, col[0], en=False)
+            c.txc("BANG", xm, y0 - 8.4, TH, col[1], en=False)
+        c.txc("BANG", xm, y0 - hh - 4.0, TH, col[3], en=False)
+        xs += col[2]
+
+
 def summary(c: Ctx, g, xr, y0):
     """Bảng tổng kê, mép phải tại xr, đỉnh tại y0. Thép đã gồm dự phòng."""
     cols = summary_cols(g)
@@ -269,7 +335,7 @@ def summary(c: Ctx, g, xr, y0):
     hh, rh = 12.0, 8.0
     x0 = xr - w
     with c.table("summary", "Bảng tổng kê"):
-        c.txj("BANG", x0 + w / 2, y0 + 1.6, 2.2, "BẢNG TỔNG KÊ KHỐI LƯỢNG CHO 01 VỊ TRÍ MÓNG", 1, underline=True)
+        summary_title(c, x0 + w / 2, y0)
         for y in (y0, y0 - hh, y0 - hh - rh):
             c.ln("BANG", x0, y, xr, y)
         xs = x0
@@ -277,11 +343,5 @@ def summary(c: Ctx, g, xr, y0):
         for col in cols:
             xs += col[2]
             c.ln("BANG", xs, y0, xs, y0 - hh - rh)
-        xs = x0
-        for col in cols:
-            xm = xs + col[2] / 2
-            c.txc("BANG", xm, y0 - 3.8, TH, col[0])
-            c.txc("BANG", xm, y0 - 8.4, TH, col[1])
-            c.txc("BANG", xm, y0 - hh - 4.0, TH, col[3])
-            xs += col[2]
+        summary_heads(c, x0, y0, hh, cols)
     return y0 - hh - rh - 5.0

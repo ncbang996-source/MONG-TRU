@@ -3,7 +3,7 @@
 App Windows chạy offline, vẽ nhanh bản vẽ **móng trụ (4 trụ) dùng cho cột đường dây cao thế bằng thép hình** từ file Excel. Kiến trúc và cách dùng giống app VE_MONGBANCOSUON / VE_MONGBANKOSUON.
 
 ## Chức năng
-- **Đọc Excel:** lấy số liệu từ sheet `TONG HOP` (các ô liệt kê bên dưới). Đọc được cả `.xls` và `.xlsx` / `.xlsm`. Mỗi lần mở file, mọi thông số và lựa chọn (kể cả trình bày hố đào) về mặc định rồi mới đọc file (ô trống không giữ số của file trước, có cảnh báo). Tỷ lệ tờ 1 luôn tự chọn lại.
+- **Đọc Excel:** lấy số liệu từ sheet `TONG HOP` (các ô liệt kê bên dưới). Đọc được cả `.xls` và `.xlsx` / `.xlsm`. Mỗi lần mở file, mọi thông số và lựa chọn (kể cả trình bày hố đào) về mặc định rồi mới đọc file (ô trống không giữ số của file trước, có cảnh báo); riêng chế độ song ngữ được giữ. Tỷ lệ tờ 1 tự chọn lại, trừ khi đã chọn tay cho file đó.
 - **Hiệu chỉnh:** sửa mọi thông số trên giao diện. App kiểm tra số liệu và cập nhật khối lượng; khi đang gõ, thông báo lỗi chờ khoảng 1,2 s sau lần gõ cuối mới hiện.
 - **Xuất:** PDF, AutoCAD DXF, Excel khối lượng, IFC (BIM); nút "Tất cả..." xuất một lần các loại đã chọn (mặc định tất cả) vào cùng thư mục, cùng tên gốc (`.pdf`, `.dxf`, `_KL.xlsx`, `.ifc`).
 - **Bảng xuất đồng loạt (Thư mục / Dự án):** các file xếp theo số tự nhiên (1, 2, ... 9, 10); nhấp đúp cột SL để nhập số lượng ngay tại bảng; ▲ ▼ đổi vị trí các dòng đang chọn (chế độ dự án: đổi thứ tự móng trong dự án và trong bảng khối lượng tổng hợp, lưu vào file dự án). File khối lượng đã xuất (`*_KL.xlsx`, `KL_TONG_HOP_PHAN_MONG.xlsx`) không được tính là móng.
@@ -37,6 +37,8 @@ App Windows chạy offline, vẽ nhanh bản vẽ **móng trụ (4 trụ) dùng 
 - **Mô hình 3D:** tab riêng, bê tông trong suốt, bật/tắt từng nhóm thép, xem toàn móng hoặc 1 trụ.
 - **Giao diện:** cửa sổ hẹp thì thanh nút tự xuống dòng; icon app hiện đúng ở thanh taskbar.
 - **Sắp xếp (kéo thả):** nhấp chọn rồi kéo, hoặc dùng phím mũi tên (1 mm, giữ Shift: 5 mm). Ctrl+Z / Ctrl+Y hoàn tác / làm lại. Vị trí lưu vào `<tên Excel>.layout.json`.
+- **Song ngữ Việt - Anh** (ô chọn cuối mục "4. Bản vẽ", theo bản vẽ mẫu 7.N111-47(30) song ngữ): dòng tiếng Anh cao 0,85 lần ghi ngay dưới dòng tiếng Việt cho tên hình (kèm "SCALE 1:xx" dưới "TL:1/xx"), chú thích (đất đắp, hướng tuyến - tiếng Anh ở phía bên kia mũi tên, tim móng), tag thép (tên thép tiếng Anh dưới đường tag, ký hiệu thép xuống dòng dưới), tiêu đề bảng (tiếng Anh xếp dưới tiếng Việt trong ô, "CỘNG /TOTAL"), tên bảng, khung tên (tên bản vẽ, tên móng: 2 dòng Việt + 2 dòng Anh), mặt bằng 1:1 (nhãn, đường bao đền bù, tên trụ), khối ghi chú tiếng Anh "NOTES" dưới khối "GHI CHÚ". Số, ký hiệu thép, mã móng, mã cột không dịch; lớp `COT`, `MONG`, `TEN TRU` của mặt bằng 1:1 giữ nguyên. Tên hình cao hơn nên tỷ lệ tờ 1 / hình tờ thép tự chọn có thể nhỏ hơn một bậc; bảng kích thước từng thanh có thể chuyển sang tờ 3. Lựa chọn giữ khi mở file khác, chuyển móng trong dự án và khi xuất đồng loạt. Bảng dịch ở `mongtru/i18n.py` (loại cột: ĐỠ = SUSPENSION TOWER, NÉO GÓC = ANGLE TENSION TOWER, NÉO DỪNG = DEAD-END TOWER, NÉO THẲNG = STRAIGHT-LINE TENSION TOWER, NÉO HÃM = ANCHOR TENSION TOWER).
+- **Tên tờ thép:** "CHI TIẾT THÉP MÓNG CỘT ..." (trước đây "CỐT THÉP MÓNG CỘT ...").
 - **Tỷ lệ tờ 1:** mở file thì app tự chọn tỷ lệ; nếu chọn tay tỷ lệ khác, tỷ lệ đó cũng lưu vào `<tên Excel>.layout.json` nên chuyển sang móng khác rồi quay lại, mở lại file hay xuất đồng loạt vẫn giữ. Bấm **Tự chọn** để trở về tỷ lệ tự chọn (bỏ lưu).
 
 ## Ô đọc từ sheet TONG HOP

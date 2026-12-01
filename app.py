@@ -639,6 +639,13 @@ class App(tk.Tk):
         r += 1
         for k, lbl in TL_FIELDS:                   # tỷ lệ từng hình tờ thép: chọn trong danh sách hoặc gõ số
             row(lbl, k, 10, values=TL_VALUES)
+        self._var("SONGNGU").trace_add("write", lambda *a: self._songngu())
+        cb = ttk.Checkbutton(body, text="Song ngữ Việt - Anh (dòng tiếng Anh dưới dòng tiếng Việt)",
+                             variable=self.vars["SONGNGU"], onvalue="1", offvalue="0")
+        cb.grid(row=r, column=0, columnspan=3, sticky="w", padx=(10, 4), pady=(3, 1))
+        Tip(cb, "Ghi thêm tiếng Anh cho tên hình, ghi chú, chú thích thép, bảng, khung tên và mặt bằng 1:1.\n"
+                "Giữ nguyên khi mở file Excel khác và khi xuất đồng loạt.")
+        r += 1
 
     # ------------------------------------------------------------ dữ liệu
     def _fill(self):
@@ -773,6 +780,22 @@ class App(tk.Tk):
                 txt += "  (hình vẽ thể hiện: " + ("đào chung" if jd else "đào riêng") + ")"
             self.l_pit.config(text=txt)
         return None if err else p
+
+    def _songngu(self):
+        """Bật / tắt song ngữ: giữ cho các file mở sau (cả móng 2 loại); tỷ lệ tờ 1 chưa chọn tay thì tự chọn lại
+        (tên hình song ngữ cao hơn, có thể cần tỷ lệ nhỏ hơn)."""
+        if getattr(self, "_filling", False):
+            return
+        on = 1.0 if self.vars["SONGNGU"].get() == "1" else 0.0
+        self.p["SONGNGU"] = on
+        if self.mp:
+            self.mp["SONGNGU"] = on
+        if not (self.xls and batch.saved_scale(self.xls)):
+            try:
+                p = self._collect()
+                self.vars["SCALE"].set(str((lmodel if self.mp else model).auto_scale(p)))
+            except Exception:
+                pass
 
     def _remember_scale(self):
         """Tỷ lệ chọn tay khác tỷ lệ tự chọn -> lưu cạnh file Excel để mở lại / xuất đồng loạt vẫn giữ."""
@@ -937,6 +960,7 @@ class App(tk.Tk):
         try:
             if lmodel.detect(path):                   # file móng 2 loại (2 khối "Móng:" ở sheet TONG HOP)
                 mp, warn = lmodel.read_excel(path)
+                mp["SONGNGU"] = float(self.p.get("SONGNGU", 0.0) or 0.0)     # chế độ song ngữ giữ theo app
                 if lmodel.validate(mp) is None:
                     mp["SCALE"] = batch.saved_scale(path) or lmodel.auto_scale(mp)
                 p = lui.fill_params(mp, 0)

@@ -9,6 +9,8 @@ from functools import lru_cache
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
+from . import i18n
+
 # ---------------------------------------------------------------------------
 # Layer: (màu, kiểu đường, độ dày nét x0.01mm)
 #   trục 0.13 < kích thước / leader / đường bao thường 0.18 < bao móng 0.30 < đai 0.40 < thép chủ 0.50
@@ -201,8 +203,9 @@ class Ctx:
     Dịch chuyển: offsets = {id: (dx, dy)} (mm giấy). Mọi điểm vẽ trong 1 nhóm cộng offset của nhóm;
     điểm của 1 item cộng thêm offset của item, trừ các điểm 'neo' (mũi leader, điểm đo của dim)."""
 
-    def __init__(self, doc, msp, ox=0.0, oy=0.0, den=100, offsets=None, prefix="s1"):
+    def __init__(self, doc, msp, ox=0.0, oy=0.0, den=100, offsets=None, prefix="s1", bi=False):
         self.doc, self.msp, self.ox, self.oy = doc, msp, ox, oy
+        self.bi = bool(bi)               # song ngữ: chữ có bản dịch (i18n) ghi thêm dòng tiếng Anh bên dưới
         self.offsets = offsets or {}
         self.prefix = prefix
         self.objs: list[Obj] = []
@@ -345,11 +348,33 @@ class Ctx:
         return h
 
     # --- chữ --------------------------------------------------------------
-    def _text(self, lay, x, y, h, s, align, rot=0.0, bold=False, underline=False):
+    def _text(self, lay, x, y, h, s, align, rot=0.0, bold=False, underline=False, en=None, en_gap=None):
+        """en: None = tự dịch khi song ngữ, False = không ghi dòng tiếng Anh, chuỗi = dòng tiếng Anh cho sẵn.
+        Dòng tiếng Anh cao 0.85h, cùng căn lề, cách đường cơ sở (hoặc tâm) en_gap (mặc định 1.4h / 1.3h) về
+        phía dưới chữ (theo góc xoay)."""
         top = self._stack[-1] if self._stack else "none"
         auto = top == "none" or (top is not None and top.kind == "group")
         if auto:                                   # chữ đứng riêng trong nhóm -> 1 item
             self.begin("text", "item", s)
+        t = self._put(lay, x, y, h, s, align, rot, bold)
+        if underline:
+            self._underline(lay, x, y, h, s, align, bold)
+        e = self.en_of(s, en)
+        if e:
+            gap = en_gap if en_gap is not None else (1.3 if align == TextEntityAlignment.MIDDLE_CENTER else 1.4) * h
+            ra = math.radians(rot)
+            self._put(lay, x + gap * math.sin(ra), y - gap * math.cos(ra), i18n.h_en(h), e, align, rot, bold)
+        if auto:
+            self.end()
+        return t
+
+    def en_of(self, s, en=None):
+        """Dòng tiếng Anh của chữ s (None: không ghi)."""
+        if not self.bi or en is False:
+            return None
+        return en if isinstance(en, str) else i18n.en(s)
+
+    def _put(self, lay, x, y, h, s, align, rot=0.0, bold=False):
         w = txtw(s, h, bold)
         ox_ = {TextEntityAlignment.LEFT: 0.0, TextEntityAlignment.CENTER: -w / 2,
                TextEntityAlignment.RIGHT: -w}.get(align, -w / 2)
@@ -360,10 +385,6 @@ class Ctx:
         t = self.msp.add_text(s, height=h, rotation=rot,
                               dxfattribs={"layer": lay, "style": STYLE_B if bold else STYLE, "width": WIDTH})
         t.set_placement(self.wp(x, y), align=align)
-        if underline:
-            self._underline(lay, x, y, h, s, align, bold)
-        if auto:
-            self.end()
         return t
 
     def _underline(self, lay, x, y, h, s, align, bold):

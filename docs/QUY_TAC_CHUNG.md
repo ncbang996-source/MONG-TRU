@@ -127,6 +127,15 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
 
 ## 4. Đầu ra
 
+### 4.0 Song ngữ Việt - Anh (tuỳ chọn)
+- Theo bản vẽ mẫu người dùng sửa (7.N111-47(30)): dòng tiếng Anh cao 0,85 lần, ngay dưới dòng tiếng Việt, cùng căn lề;
+  tên hình: Việt / Anh / TL:1/xx / SCALE 1:xx; ghi chú: khối "NOTES" riêng dưới khối "GHI CHÚ"; tiêu đề bảng: các
+  dòng Anh xếp dưới dòng Việt trong ô; "CỘNG /TOTAL"; khung tên 4 dòng.
+- Một bảng dịch chung (`i18n.py`: chữ cố định + mẫu có số), không dịch số, ký hiệu thép, mã cột, mã móng; không đổi
+  lớp quy ước cho phần mềm khác (`COT`, `MONG`, `TEN TRU`). Bố cục chừa chỗ cho chữ cao thêm (tỷ lệ tự chọn tính cả
+  phần này) - kiểm tra mọi chữ nằm trong khung.
+- Lựa chọn là của app (giữ khi đổi file / chuyển móng / xuất đồng loạt), không đọc từ Excel.
+
 ### 4.1 PDF
 - **Chữ thật** (chọn, tìm, sửa được), font Roboto nhúng vào file. Chặn `pipeline.draw_text` của ezdxf để lấy
   dòng chữ đã dàn trang, ghi bằng `page.insert_text` của PyMuPDF:

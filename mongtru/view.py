@@ -145,8 +145,14 @@ def vee(c: Ctx, x1, y1, x2, y2):
 def title(c: Ctx, x, y, s, scale_txt):
     """Tên hình (gạch chân, cao 4) + tỷ lệ bên dưới, canh giữa tại x."""
     with c.item("title", "Tên hình"):
-        c.txj("CHU", x, y, 4.0, s, 1, underline=True)
-        c.txj("CHU", x, y - 4.5, 2.0, scale_txt, 1)
+        c.txj("CHU", x, y, 4.0, s, 1, underline=True, en=False)
+        e = c.en_of(s)
+        if e:                              # song ngữ: tên tiếng Anh, tỷ lệ, tỷ lệ tiếng Anh xếp dưới
+            c.txj("CHU", x, y - 5.2, 3.4, e, 1, en=False)
+            c.txj("CHU", x, y - 8.6, 2.0, scale_txt, 1, en=False)
+            c.txj("CHU", x, y - 11.2, 1.7, c.en_of(scale_txt) or "", 1, en=False)
+        else:
+            c.txj("CHU", x, y - 4.5, 2.0, scale_txt, 1, en=False)
 
 
 def brk(c: Ctx, x1, y1, x2, y2, w=1.6):
@@ -193,9 +199,14 @@ def bolt_side(c: Ctx, k, xb, ytop, d=0.036, h=None):
 
 def note_at(c: Ctx, x, y, lines):
     with c.item("note", "Ghi chú"):
-        c.tx("CHU", x, y, 3.5, "GHI CHÚ", underline=True)
+        c.tx("CHU", x, y, 3.5, "GHI CHÚ", underline=True, en=False)
         for i, t in enumerate(lines):
-            c.tx("CHU", x, y - 5.5 - 3.6 * i, 2.0, t)
+            c.tx("CHU", x, y - 5.5 - 3.6 * i, 2.0, t, en=False)
+        if c.en_of("GHI CHÚ"):             # song ngữ: khối ghi chú tiếng Anh ngay dưới khối tiếng Việt
+            y -= 5.5 + 3.6 * (len(lines) - 1) + 5.2
+            c.tx("CHU", x, y, 2.98, c.en_of("GHI CHÚ"), underline=True, en=False)
+            for i, t in enumerate(lines):
+                c.tx("CHU", x, y - 3.55 - 3.6 * i, 1.7, c.en_of(t) or t, en=False)
 
 
 # ---------------------------------------------------------------------------
@@ -260,6 +271,21 @@ def tick_at(c: Ctx, x, y, ang, fixed=False):
     c.pl("CHU", False, [(x - dx, y - dy), (x + dx, y + dy)], width=0.12, fixed=(0, 1) if fixed else ())
 
 
+def callout_lines(txt1, txt2, e1=None, e2=None):
+    """Các dòng chữ của tag (dy so với đường tag, cao, chữ): dòng 1 trên đường tag; dưới đường tag lần lượt
+    tiếng Anh dòng 1, dòng 2, tiếng Anh dòng 2 (song ngữ)."""
+    out = [(0.8, 2.0, txt1)]
+    y = -2.8
+    if e1:
+        out.append((-2.0, 1.7, e1))
+        y = -4.6
+    if txt2:
+        out.append((y, 2.0, txt2))
+        if e2:
+            out.append((y - 2.6, 1.7, e2))
+    return out
+
+
 def balloon(c: Ctx, x, y, num):
     c.ci("CHU", x, y, 3.0)
     c.txc("CHU", x, y, 2.4, num)
@@ -311,7 +337,8 @@ class Callouts:
     def _draw(self, targets, bx, by, side, num, txt1, txt2, tick, mode):
         """bx: điểm đầu đường tag (phía hình); tag kéo dài về phía side."""
         c = self.c
-        ln = max(txtw(txt1, 2.0), txtw(txt2, 2.0) if txt2 else 0.0)
+        e1, e2 = c.en_of(txt1), c.en_of(txt2) if txt2 else None
+        ln = max(txtw(txt1, 2.0), txtw(txt2, 2.0) if txt2 else 0.0, txtw(e1 or "", 1.7), txtw(e2 or "", 1.7))
         span = 3.0 + 1.3 + ln + 2.5
         ex = bx
         bx = bx + side * span
@@ -335,9 +362,8 @@ class Callouts:
                 tick45(c, tp[0], tp[1], fixed=True)
             elif tick not in (False, None):            # tick = góc (độ): dấu xẹt xoay, đi theo điểm leader
                 tick_at(c, tp[0], tp[1], float(tick), fixed=True)
-        c.txj("CHU", tx, by + 0.8, 2.0, txt1, 2 if side > 0 else 0)
-        if txt2:
-            c.txj("CHU", tx, by - 2.8, 2.0, txt2, 2 if side > 0 else 0)
+        for dy, h, s in callout_lines(txt1, txt2, e1, e2):
+            c.txj("CHU", tx, by + dy, h, s, 2 if side > 0 else 0, en=False)
         if not self.nonum:
             balloon(c, bx, by, self.g.sq(num))
         return min(ex, bx - 3.0), max(ex, bx + 3.0)

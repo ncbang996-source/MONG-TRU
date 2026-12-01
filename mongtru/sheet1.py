@@ -45,7 +45,7 @@ def layout(g: Geo):
     g.ygl = g.ybase + k * p["H1"]
     g.ylt = g.ybase - k * model.TL
     g.yd = g.ylt - 10.4
-    g.planTop = g.yd - 24.0
+    g.planTop = g.yd - 24.0 - (model.BI_DH if p.get("SONGNGU") else 0.0)
     g.cy = g.planTop - k * (g.P + g.Bh + model.ML)
     g.xgl = g.cx - k * g.ext
     g.dimX1 = g.xgl - 21.0
@@ -273,24 +273,24 @@ def draw_route(c: Ctx, g: Geo, cx, cy, lh, lx):
         sn, cs = math.sin(dlt), math.cos(dlt)
         vee(c, cx, cy, cx - lh * sn, cy + lh * cs)
         vee(c, cx, cy, cx - lh * sn, cy - lh * cs)
-        c.txr("CHU", cx - a * sn - 2.4 * cs, cy + a * cs - 2.4 * sn, 2.0, T_ROUTE, 90.0 + 10.0)
+        c.txr("CHU", cx - a * sn - 2.4 * cs, cy + a * cs - 2.4 * sn, 2.0, T_ROUTE, 90.0 + 10.0, en_gap=4.8)
         vee(c, cx, cy, cx - lx, cy)
-        c.tx("CHU", cx - lx + 2.5, cy + 1.6, 2.0, T_BISECT)        # chữ ở đầu xa của mũi tên phân giác
+        c.tx("CHU", cx - lx + 2.5, cy + 1.6, 2.0, T_BISECT, en_gap=4.6)        # chữ ở đầu xa của mũi tên phân giác
     elif ht == 2:
         vee(c, cx, cy, cx, cy - lh)
-        c.txr("CHU", cx - 2.4, cy - a, 2.0, T_ROUTE, 90.0)
+        c.txr("CHU", cx - 2.4, cy - a, 2.0, T_ROUTE, 90.0, en_gap=4.8)
     elif ht == model.HT_90:                                     # néo góc 90°: lên và sang trái, không phân giác
         vee(c, cx, cy, cx, cy + lh)
-        c.txr("CHU", cx - 2.4, cy + a, 2.0, T_ROUTE, 90.0)
+        c.txr("CHU", cx - 2.4, cy + a, 2.0, T_ROUTE, 90.0, en_gap=4.8)
         vee(c, cx, cy, cx - lh, cy)
-        c.txr("CHU", cx - a, cy + 2.4, 2.0, T_ROUTE, 0.0)
+        c.txr("CHU", cx - a, cy + 2.4, 2.0, T_ROUTE, 0.0, en_gap=4.8)
     else:
         vee(c, cx, cy, cx, cy - lh)
         vee(c, cx, cy, cx, cy + lh)
-        c.txr("CHU", cx - 2.4, cy + a, 2.0, T_ROUTE, 90.0)
+        c.txr("CHU", cx - 2.4, cy + a, 2.0, T_ROUTE, 90.0, en_gap=4.8)
         if ht in model.HT_BISECT:
             vee(c, cx, cy, cx - lx, cy)
-            c.tx("CHU", cx - lx + 2.5, cy + 1.6, 2.0, T_BISECT)
+            c.tx("CHU", cx - lx + 2.5, cy + 1.6, 2.0, T_BISECT, en_gap=4.6)
 
 
 def plan_outline(c: Ctx, g: Geo, v: V, lot=True):

@@ -8,7 +8,7 @@ from . import model, tables
 from .cad import Ctx, ensure_dimstyle, txtw
 from .geom import ANCHOR, CH_LEG, Geo, ceil_
 from .sheet1 import bolts_aa, col_x, pad_aa, pad_plan
-from .view import V, Callouts, cut_line, dai_draw, note_at, ni, phi, sym, tick45, tie, title
+from .view import V, Callouts, callout_lines, cut_line, dai_draw, note_at, ni, phi, sym, tick45, tie, title
 
 T_TOP = "LỚP TRÊN"
 T_BOT = "LỚP DƯỚI"
@@ -20,11 +20,16 @@ DET = [25, 30, 40, 50, 60, 75, 100]
 XT = 268.0               # mép trái cột bảng
 
 
+def bi_dh(g: Geo) -> float:
+    """Song ngữ: mỗi tên hình cao thêm (dòng tiếng Anh, tỷ lệ tiếng Anh)."""
+    return model.BI_DH if g.p.get("SONGNGU") else 0.0
+
+
 def det_scale(g: Geo):
     """Tỷ lệ hình bố trí thép trụ và thép bản đế."""
     for d in DET:
         k = 1000.0 / d
-        if k * (g.B + 0.2) <= 112.0 and k * (g.H + g.B + 0.2) <= 168.0:
+        if k * (g.B + 0.2) <= 112.0 and k * (g.H + g.B + 0.2) <= 168.0 - 2 * bi_dh(g):
             return d
     return DET[-1]
 
@@ -189,9 +194,10 @@ def pier_section(c: Ctx, g: Geo, co: Callouts, cx, ytop):
         ymin = v.y(g.hb) + 12.0
         up = lambda y0: min([yy for yy in gaps if yy >= y0] or [y0])      # noqa: E731
         ylo6 = up(ymin)
-        y5 = up(ylo6 + 6.6)
-        if v.y(zm) < y5 + 6.6:
-            zm = g.hb + (up(y5 + 6.6) - v.y(g.hb)) / v.k
+        sp = 11.0 if c.bi else 6.6              # song ngữ: 2 tag đai cách xa hơn (thêm dòng tiếng Anh)
+        y5 = up(ylo6 + sp)
+        if v.y(zm) < y5 + sp:
+            zm = g.hb + (up(y5 + sp) - v.y(g.hb)) / v.k
     else:
         zlo = g.hb + 12.0 / v.k                   # trên kích thước gờ cổ móng
         zi = [z for z in hz if zlo < z < zm - 0.1]
@@ -200,7 +206,7 @@ def pier_section(c: Ctx, g: Geo, co: Callouts, cx, ytop):
     ylo = ylo6 if nums67 else y5
     co([v.P(U(0, zm), zm), v.P(U(m - 1, zm), zm)], xp, v.y(zm), 1, 4, f"{ni(p['RC_N'])}%%C{ni(p['RC_D'])}",
        mode=True)
-    w = txtw(T_DAI, 2.0)
+    w = max(txtw(T_DAI, 2.0), txtw(c.en_of(T_DAI) or "", 1.7))
     bx = xp
     xb = bx + 4.3 + w + 1.3
     with c.item("callout5", f"Chú thích thép {g.sq(5)}"):
@@ -211,16 +217,16 @@ def pier_section(c: Ctx, g: Geo, co: Callouts, cx, ytop):
             tick45(c, xv, v.y(z), fixed=True)
         c.ln("CHU", xv, y5, bx, y5, fixed1=True)
         c.ln("CHU", bx, y5, xb - 3.0, y5)
-        c.txj("CHU", bx + 1.0, y5 + 0.8, 2.0, T_DAI, 0)
-        c.txj("CHU", bx + 1.0, y5 - 2.8, 2.0, phi(p["RT_D"], p["RT_S"]), 0)
+        for dy, h, s in callout_lines(T_DAI, phi(p["RT_D"], p["RT_S"]), c.en_of(T_DAI)):
+            c.txj("CHU", bx + 1.0, y5 + dy, h, s, 0, en=False)
         if not co.nonum:
             balloon(c, xb, y5, g.sq(5))
     if nums67:
         with c.item("callout6", f"Chú thích thép {', '.join(g.sq(q) for q in nums67)}"):
             c.ln("CHU", xv, ylo, bx, ylo)                 # leader ngang đi theo tag khi dời
             c.ln("CHU", bx, ylo, xb - 3.0, ylo)
-            c.txj("CHU", bx + 1.0, ylo + 0.8, 2.0, T_DAI, 0)
-            c.txj("CHU", bx + 1.0, ylo - 2.8, 2.0, phi(p["RP_D"], p["RP_S"]), 0)
+            for dy, h, s in callout_lines(T_DAI, phi(p["RP_D"], p["RP_S"]), c.en_of(T_DAI)):
+                c.txj("CHU", bx + 1.0, ylo + dy, h, s, 0, en=False)
             for i, q in enumerate(nums67 if not co.nonum else []):
                 balloon(c, xb + 6.6 * i, ylo, g.sq(q))
     # 8: lưới đầu trụ
@@ -307,7 +313,7 @@ def slab_plan(c: Ctx, g: Geo, co: Callouts, cx, cy, den):
     xq = -0.5 * x1_
     co([v.P(xq, y2)], xl, v.y(y2) + 4.0, -1, 2, phi(p["RB_TOP_D"], p["RB_TOP_S"]), mode=True)
     yb = v.y(-B - model.ML)
-    yt = v.y(B + model.ML) + 2.0                        # tên lớp ghi phía trên hình, dưới đường kích thước
+    yt = v.y(B + model.ML) + (5.0 if c.bi else 2.0)     # tên lớp ghi phía trên hình, dưới đường kích thước
     c.txj("CHU", v.x(-0.5 * B), yt, 2.5, T_TOP, 1, underline=True)
     c.txj("CHU", v.x(0.5 * B), yt, 2.5, T_BOT, 1, underline=True)
     w100 = txtw("100", 2.0)
@@ -459,7 +465,7 @@ def draw(c: Ctx, g: Geo):
     cx = 125.0 if tkkt else 95.0
     with c.group("pier", "Bố trí thép trụ"):
         pier_section(c, g, co, cx, 276.0)
-    ytop = 276.0 - 14.0 - k * (model.TL + 0.0) - 28.0 - k * g.H
+    ytop = 276.0 - 14.0 - k * (model.TL + 0.0) - 28.0 - k * g.H - bi_dh(g)
     with c.group("plan", "Thép bản đế"):
         slab_plan(c, g, co, cx, ytop - 10.0 - ks * (g.Bh + model.ML), slab_den(g))
     xm, y11, ym, hp, ex = right_layout(g, tkkt)
@@ -479,7 +485,7 @@ def draw(c: Ctx, g: Geo):
         note.append("- BẢNG THỐNG KÊ CỐT THÉP XEM TỜ 1/2.")
         note_at(c, XT, 280.0, note)
     else:
-        ytb = tables.steel_table(c, g, XT, 280.0, 120.0)
+        ytb = tables.steel_table(c, g, XT, 277.0 if c.bi else 280.0, 120.0)   # song ngữ: tên bảng 2 dòng
         note_at(c, XT, ytb - 10.0, note)
     for pos, x, y in place or []:
         tables.bar_table(c, g, x, y, pos, rh=rh)
@@ -506,13 +512,13 @@ def right_layout(g: Geo, tkkt=False):
     ex = kk * g.b2 - 2 * hs if g.tp > 1e-6 else 0.0     # đường bao chân cổ lòi ra trái / dưới
     xm = 285.0 if tkkt else 205.0
     y11 = 262.0 - hs
-    ym = y11 - hs - ex - 30.0 - hp
+    ym = y11 - hs - ex - 30.0 - bi_dh(g) - hp
     return xm, y11, ym, hp, ex
 
 
 def mid_box(g: Geo):
     _, _, ym, hp, _ = right_layout(g)
-    return ym - hp - 24.0, MID_BOT
+    return ym - hp - 24.0 - (bi_dh(g) + 3.0 if bi_dh(g) else 0.0), MID_BOT
 
 
 # bảng thống kê cốt thép đưa sang tờ 1 (dưới bảng tổng kê) khi tờ 2 không đủ chỗ cho bảng kích thước từng thanh
@@ -575,7 +581,7 @@ def table_plan(g: Geo):
     top, bot = mid_box(g)
     opts = [("s2", [(MX0, top, bot)])]
     if steel_fits_s1(g) and not getattr(g, "no_s1", False):    # móng 2 loại: tờ 1 dành cho tổng kê
-        opts.append(("s1", [(MX0, top, bot), (XT, RIGHT_TOP, RIGHT_BOT)]))
+        opts.append(("s1", [(MX0, top, bot), (XT, RIGHT_TOP - (16.5 if bi_dh(g) else 0.0), RIGHT_BOT)]))
     for mode, cols in opts:
         for rh in (tables.BT_RH, 4.5, 4.0):
             r = _pack(g, cols, rh)

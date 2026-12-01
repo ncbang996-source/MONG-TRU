@@ -22,15 +22,15 @@ class Result:
 
 
 def title_values(p: dict, den: int, sheet: int, nsheet: int) -> dict:
-    return {
+    return frame.bilingual({
         "TEN1": (f"HÌNH THỨC MÓNG CỘT {model.HT_NAMES[int(p['HT'])]} {p['COT']}" if sheet == 1 else
-                 f"CỐT THÉP MÓNG CỘT {model.HT_NAMES[int(p['HT'])]} {p['COT']}").strip(),
+                 f"CHI TIẾT THÉP MÓNG CỘT {model.HT_NAMES[int(p['HT'])]} {p['COT']}").strip(),
         "TEN2": f"MÓNG {model.type_name(p)}",
         "TL": f"1/{den}",
         "TO": f"{sheet}/{nsheet}",
         "MABV": p.get("MABV", ""),
         "GD": p.get("GD", ""),
-    }
+    }, p.get("SONGNGU"))
 
 
 def build(p: dict, frame_path: str | None = None, fields: dict | None = None, offsets: dict | None = None) -> Result:
@@ -52,7 +52,7 @@ def build(p: dict, frame_path: str | None = None, fields: dict | None = None, of
     handles = []
     n0 = len(msp)
     offsets = offsets or {}
-    c1 = Ctx(doc, msp, 0.0, 0.0, g.den, offsets, "s1")
+    c1 = Ctx(doc, msp, 0.0, 0.0, g.den, offsets, "s1", bi=p.get("SONGNGU"))
     frame.place(doc, 0.0, 0.0, title_values(p, g.den, 1, nsheet), fields, tags, c1)
     sheet1.draw(c1, g)
     handles.append({e.dxf.handle for e in list(msp)[n0:]})
@@ -60,7 +60,7 @@ def build(p: dict, frame_path: str | None = None, fields: dict | None = None, of
     if detail:
         origins.append((SHEET_DX, 0.0))
         n0 = len(msp)
-        c2 = Ctx(doc, msp, SHEET_DX, 0.0, g.den, offsets, "s2")
+        c2 = Ctx(doc, msp, SHEET_DX, 0.0, g.den, offsets, "s2", bi=p.get("SONGNGU"))
         frame.place(doc, SHEET_DX, 0.0, title_values(p, sheet2.pier_den(g), 2, nsheet), fields, tags, c2)
         sheet2.draw(c2, g)
         handles.append({e.dxf.handle for e in list(msp)[n0:]})
@@ -68,7 +68,7 @@ def build(p: dict, frame_path: str | None = None, fields: dict | None = None, of
     if s3:
         origins.append((2 * SHEET_DX, 0.0))
         n0 = len(msp)
-        c3 = Ctx(doc, msp, 2 * SHEET_DX, 0.0, g.den, offsets, "s3")
+        c3 = Ctx(doc, msp, 2 * SHEET_DX, 0.0, g.den, offsets, "s3", bi=p.get("SONGNGU"))
         frame.place(doc, 2 * SHEET_DX, 0.0, title_values(p, sheet2.pier_den(g), 3, nsheet), fields, tags, c3)
         sheet2.draw3(c3, g)
         handles.append({e.dxf.handle for e in list(msp)[n0:]})

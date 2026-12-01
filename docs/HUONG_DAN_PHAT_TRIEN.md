@@ -90,6 +90,12 @@ Nguyên tắc:
 - Chữ bản vẽ và chữ trong bảng cao **2,0 mm**. Tên hình (`view.title`) cao 4 mm, có gạch chân, dòng tỷ lệ
   "TL:1/xx" cao 2 mm bên dưới. Chữ "GHI CHÚ" cao 3,5 mm.
 - Đo bề rộng chữ bằng `cad.txtw(s, h)` để tránh đè. Luôn kiểm tra chồng chữ trên ảnh 300 dpi.
+- **Song ngữ** (`p["SONGNGU"]`, `Ctx.bi`): `Ctx._text` tự ghi dòng tiếng Anh (`i18n.en`, cao `i18n.h_en(h)` = 0,85h)
+  dưới chữ có bản dịch, cách 1,4h (chữ trên đường cơ sở) / 1,3h (chữ canh giữa), theo góc xoay; `en=False` để tự
+  xếp (tên hình `view.title`, ghi chú `view.note_at`, tag `view.callout_lines`, bảng `tables._head`,
+  `table_title`, `summary_heads`), `en_gap` cho chữ hướng tuyến (tiếng Anh ở phía bên kia mũi tên). Khung tên:
+  `frame.bilingual` thêm `TEN1_EN`, `TEN2_EN`, `frame.BI_DY` dời 4 dòng trong ô tên. Mặt bằng 1:1: `plan11.tx`.
+  Chữ mới ghi lên bản vẽ phải có trong bảng `i18n` (`tests/smoke_songngu.py` báo chữ tiếng Việt chưa dịch).
 
 ### Kích thước
 - `v.dimH(p1, p2, y_giấy, tp=None)` và `v.dimV(...)`. Điểm đo tính bằng m, đường kích thước tính bằng mm giấy.

@@ -49,3 +49,10 @@ nhánh này; lấy lại đúng mã nguồn lúc đó: `git checkout ban-on-dinh
 - Ký hiệu mặt cắt A (phải mặt bằng tờ 1; móng 2 loại: phải / trên) dịch ra ngoài thêm 4 mm (14 -> 18 mm).
 - Néo góc 90°: nhập liệu và mũi tên hướng tuyến như cũ, tên bản vẽ (khung tên, mặt bằng 1:1, IFC, Excel khối lượng) chỉ ghi "NÉO GÓC".
 - Giao diện (không ảnh hưởng bản vẽ): bảng dự án nhập SL tại cột, nút ▲ ▼ đổi vị trí, xếp theo số tự nhiên; nhãn nút rút gọn kèm chú giải khi rê chuột; bỏ nút Xuất dự án ở thanh DỰ ÁN.
+
+## Song ngữ, tên tờ thép (người dùng yêu cầu, theo bản vẽ 7.N111-47(30) song ngữ) - đã ghi lại mẫu golden
+- Tên bản vẽ tờ thép (khung tên): "CHI TIẾT THÉP MÓNG CỘT ..." thay "CỐT THÉP MÓNG CỘT ..." (cả móng 2 loại). Đây là
+  chỗ khác duy nhất của mẫu golden (đã kiểm: trả lại tên cũ thì `tests/regression.py` = 0 chỗ khác).
+- Chế độ song ngữ (mặc định tắt, `SONGNGU`): tắt thì bản vẽ như cũ. Bật thì thêm dòng tiếng Anh (`mongtru/i18n.py`),
+  tên hình 4 dòng (Việt 4 mm gạch chân, Anh 3,4 mm, TL, SCALE), tờ 1 / tờ thép chừa thêm `model.BI_DH` = 7 mm cho mỗi
+  tên hình; tỷ lệ tự chọn đòi đủ chỗ thật; 2 tag đai cách 11 mm; bảng thống kê thép tờ 2 hạ 3 mm.

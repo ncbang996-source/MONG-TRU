@@ -9,7 +9,7 @@ import numpy as np
 from .. import model
 from ..cad import Ctx, txtw
 from ..sheet1 import T_AXIS, T_FILL, T_SOIL, XMAX, bolts_aa, col_x, draw_route, pad_aa, pad_plan, tim_mong, top_sq
-from ..tables import TH
+from .. import tables
 from ..view import V, elev, marker, note_at, sym, sym_r, title
 from . import model as lm
 
@@ -47,7 +47,7 @@ class Lay:
         self.cx = min(max(105.0, 66.0 + k * ext), XMAX + 38.0 - 43.0 - self.ro - k * ext)
         self.zmin = min(lm.z_pit(ts[i]) for i in (self.iL, self.iR))
         self.yd = self.y(self.zmin) - 10.4
-        self.planTop = self.yd - 24.0
+        self.planTop = self.yd - 24.0 - (model.BI_DH if mp.get("SONGNGU") else 0.0)
         top_i = [self.ta[1], self.ta[2]]
         self.cy = self.planTop - k * max(self.P[i] + ts[i]["B"] / 2 + model.ML for i in top_i)
         for i, g in enumerate(gs):                                # các hàm vẽ cũ dùng g.ytop, g.k
@@ -541,7 +541,7 @@ def summary(c: Ctx, mp, gs, xr, y0):
     hh, rh = 12.0, 8.0
     x0 = xr - w
     with c.table("summary", "Bảng tổng kê"):
-        c.txj("BANG", x0 + w / 2, y0 + 1.6, 2.2, "BẢNG TỔNG KÊ KHỐI LƯỢNG CHO 01 VỊ TRÍ MÓNG", 1, underline=True)
+        tables.summary_title(c, x0 + w / 2, y0)
         for y in (y0, y0 - hh, y0 - hh - rh):
             c.ln("BANG", x0, y, xr, y)
         xs = x0
@@ -549,13 +549,7 @@ def summary(c: Ctx, mp, gs, xr, y0):
         for col in cols:
             xs += col[2]
             c.ln("BANG", xs, y0, xs, y0 - hh - rh)
-        xs = x0
-        for col in cols:
-            xm = xs + col[2] / 2
-            c.txc("BANG", xm, y0 - 3.8, TH, col[0])
-            c.txc("BANG", xm, y0 - 8.4, TH, col[1])
-            c.txc("BANG", xm, y0 - hh - 4.0, TH, col[3])
-            xs += col[2]
+        tables.summary_heads(c, x0, y0, hh, cols)
     return y0 - hh - rh - 5.0
 
 
