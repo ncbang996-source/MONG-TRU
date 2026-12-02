@@ -71,4 +71,27 @@ r = export.build(p, fp)                                                         
 assert len(r.ole) == 1 and len(r.doc.modelspace().query("IMAGE")) == len(r.origins)
 r = export.build(p, os.path.join(ROOT, "assets", "frames", "KT-A3.dxf"))
 assert len(r.ole) == 1 and not r.doc.modelspace().query("IMAGE")                     # không chèn trùng
+# khung vẽ trong 1 block, đặt ở toạ độ thực (như khung Chư Sê - Envision: block tại 524221, 1847902), có WIPEOUT che
+# nền ô khung tên: app đưa về gốc toạ độ, vẫn ghi TL / TỜ theo nhãn, PDF không có ô đen
+X0, Y0 = 524221.2, 1847902.0
+fb = ezdxf.new("R2018")
+bk = fb.blocks.new("KHUNG A3 XA")
+bk.add_lwpolyline([(X0 + 20, Y0 + 10), (X0 + 410, Y0 + 10), (X0 + 410, Y0 + 287), (X0 + 20, Y0 + 287)], close=True)
+for s_, x, y in (("TL:       ", 342.2, 12.6), ("TỜ:       ", 357.8, 12.6), ("TKCS", 342.6, 18.1)):
+    bk.add_text(s_, height=2.0).set_placement((X0 + x, Y0 + y), align=A.MIDDLE_CENTER)
+bk.add_wipeout([(X0 + 264.8, Y0 + 10), (X0 + 409.6, Y0 + 64.9)])
+fb.modelspace().add_blockref("KHUNG A3 XA", (0, 0))
+fx = os.path.join(d, "khung_xa.dxf")
+fb.saveas(fx)
+from ezdxf import bbox  # noqa: E402
+ext = bbox.extents(frame.read_frame(fx).modelspace(), fast=True)
+assert abs(ext.extmin.x - 20) < 0.01 and abs(ext.extmin.y - 10) < 0.01 and ext.extmax.x < 411, ext
+r = export.build(dict(p, GD="TKBVTC"), fx, fl)
+txt = [t.dxf.text for t in r.doc.modelspace().query("TEXT")]
+assert f"TL: 1/{r.geo.den}" in txt and "TKBVTC" in [t.dxf.text for t in r.doc.blocks.get(frame.BLOCK).query("TEXT")]
+pg = pymupdf.open("pdf", export.pdf_bytes(r, only={0}))[0]
+pix = pg.get_pixmap(dpi=30, clip=pymupdf.Rect(300 * 72 / 25.4, (297 - 40) * 72 / 25.4, 400 * 72 / 25.4, (297 - 25) * 72 / 25.4))
+dark = sum(1 for i in range(0, len(pix.samples), 3) if pix.samples[i] < 60) / (len(pix.samples) / 3)
+assert dark < 0.3, dark                                   # ô khung tên không bị tô đen (WIPEOUT)
+assert any(e.dxftype() == "WIPEOUT" for e in r.doc.blocks.get(frame.BLOCK))    # DXF vẫn giữ WIPEOUT
 print("OK - khung ten")

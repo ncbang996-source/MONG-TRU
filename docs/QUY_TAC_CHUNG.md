@@ -125,6 +125,13 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
 
 ## 3. Khung tên (frame.py)
 
+- **Chuẩn hoá khi đọc** (`frame.read_frame`, dùng cho dựng bản vẽ, trích logo OLE, kiểm tra OLE mất ảnh):
+  - khung nằm trong **1 block** chèn ở modelspace (tỉ lệ 1, không xoay, không thuộc tính): đưa nội dung block ra
+    modelspace để điền / thay chữ (TL, TỜ, giai đoạn) như khung thường;
+  - khung đặt ở **toạ độ thực** (lệch gốc > 50 mm, vd khung Chư Sê - Envision tại 524221, 1847902): dời về gốc -
+    khung có mép giấy A3 thì góc dưới trái mép giấy về (0, 0), chỉ có đường viền thì viền về (20, 10) như KT-A3.
+    OLE2FRAME (ezdxf không dời được) sửa trực tiếp 2 góc (mã 10, 11).
+- **WIPEOUT** (che nền dưới khung tên) giữ trong DXF nhưng **ẩn khi in PDF** (in màu đen thành ô đen che hết khung tên).
 - **Khung khác mẫu:** nếu khung có sẵn chữ nhãn "TL:" / "TỜ:" và ô cấu hình đè lên nhãn, thì bỏ nhãn trong khung,
   mỗi tờ ghi lại "TL: 1/xx", "TỜ: i/n" tại chỗ nhãn, cùng kiểu chữ / cỡ chữ (`_auto_labels`). Khung mẫu KT-A3 giữ
   nguyên cách cũ.

@@ -177,6 +177,25 @@ def pdf_bytes(res: Result, only=None, real_text=True) -> bytes:
     )
     out = pymupdf.open()
     msp = res.doc.modelspace()
+    # WIPEOUT (che nền dưới khung tên, cả trong block khung) không vẽ vào PDF: in màu đen sẽ thành ô đen, nền giấy đã
+    # trắng. Ẩn tạm khi vẽ, giữ nguyên trong DXF.
+    wipe = [e for e in res.doc.entitydb.values() if e.dxftype() == "WIPEOUT" and not e.dxf.get("invisible", 0)]
+    for e in wipe:
+        e.dxf.invisible = 1
+    try:
+        _render_pages(res, only, real_text, cfg, out, msp, pymupdf, Frontend, RenderContext, layout, pmb,
+                      BoundingBox2d)
+    finally:
+        for e in wipe:
+            e.dxf.invisible = 0
+    if real_text:
+        out.subset_fonts()
+    data = out.tobytes(garbage=3, deflate=True)
+    out.close()
+    return data
+
+
+def _render_pages(res, only, real_text, cfg, out, msp, pymupdf, Frontend, RenderContext, layout, pmb, BoundingBox2d):
     for i, (ox, oy) in enumerate(res.origins):
         if only is not None and i not in only:
             continue
@@ -201,11 +220,6 @@ def pdf_bytes(res: Result, only=None, real_text=True) -> bytes:
             pg.insert_image(r, stream=png, keep_proportion=True)
         if texts:
             _write_text(pg, texts, ox, oy)
-    if real_text:
-        out.subset_fonts()
-    data = out.tobytes(garbage=3, deflate=True)
-    out.close()
-    return data
 
 
 def save_pdf(res: Result, path: str):

@@ -59,6 +59,66 @@ def ole_images(path: str):
 _ole_empty_cache: dict = {}
 
 
+FAR = 50.0      # khung lệch gốc toạ độ quá FAR mm thì đưa về gốc
+
+
+def read_frame(path):
+    """Đọc file khung tên, chuẩn hoá về toạ độ khung (góc dưới trái tại gốc, đơn vị mm) như khung KT-A3:
+    - khung nằm trong 1 block chèn ở modelspace (tỉ lệ 1, không xoay, không thuộc tính): đưa nội dung block ra
+      modelspace để app điền / thay chữ (TL, TỜ, giai đoạn...) như khung thường;
+    - khung đặt ở toạ độ thực (vd 524221, 1847902 - vẽ trong bản đồ / bản vẽ tổng): dời góc dưới trái mép giấy về
+      (0, 0) (khung chỉ có đường viền: viền tại (20, 10))."""
+    doc = ezdxf.readfile(path)
+    _normalize(doc)
+    return doc
+
+
+def _normalize(doc):
+    from ezdxf import bbox
+    from ezdxf.math import Matrix44, Vec3
+    msp = doc.modelspace()
+    ents = list(msp)
+    if len(ents) == 1 and ents[0].dxftype() == "INSERT":
+        ins = ents[0]
+        a = ins.dxf
+        if not ins.attribs and abs(a.get("rotation", 0.0)) < 1e-9 and all(
+                abs(a.get(k, 1.0) - 1.0) < 1e-9 for k in ("xscale", "yscale", "zscale")) and a.name in doc.blocks:
+            blk = doc.blocks.get(a.name)
+            off = Vec3(a.insert) - Vec3(blk.block.dxf.base_point)
+            moved = list(blk)
+            for e in moved:
+                blk.move_to_layout(e, msp)
+            msp.delete_entity(ins)
+            if off.magnitude > 1e-9:
+                _translate(moved, Matrix44.translate(off.x, off.y, 0.0), off)
+    try:
+        ext = bbox.extents(msp, fast=True)
+    except Exception:
+        return
+    if ext.has_data and (abs(ext.extmin.x) > FAR or abs(ext.extmin.y) > FAR):
+        # khung có cả mép giấy A3 (rộng >= 405 mm): góc dưới trái = gốc; chỉ có đường viền khung: viền cách mép giấy
+        # trái 20, dưới 10 mm như khung KT-A3
+        full = ext.size.x >= 405.0 and ext.size.y >= 285.0
+        d = Vec3(-ext.extmin.x + (0.0 if full else 20.0), -ext.extmin.y + (0.0 if full else 10.0), 0.0)
+        _translate(list(msp), Matrix44.translate(d.x, d.y, 0.0), d)
+
+
+def _translate(ents, m, d):
+    from ezdxf.lldxf.types import DXFVertex
+    for e in ents:
+        if e.dxftype() == "OLE2FRAME":                 # ezdxf không dời được OLE2FRAME: sửa góc (mã 10, 11)
+            tags = e.acdb_ole2frame
+            for i, tg in enumerate(tags):
+                if tg.code in (10, 11):
+                    x, y, *z = tg.value
+                    tags[i] = DXFVertex(tg.code, (x + d.x, y + d.y, z[0] if z else 0.0))
+            continue
+        try:
+            e.transform(m)
+        except Exception:
+            pass
+
+
 def ole_empty(path) -> bool:
     """Khung có chỗ logo OLE nhưng file DXF không lưu dữ liệu ảnh (AutoCAD xuất DXF làm mất ảnh OLE)."""
     try:
@@ -67,7 +127,7 @@ def ole_empty(path) -> bool:
         return False
     if key not in _ole_empty_cache:
         try:
-            doc = ezdxf.readfile(path)
+            doc = read_frame(path)
             oles = list(doc.modelspace().query("OLE2FRAME"))
             _ole_empty_cache[key] = bool(oles) and not ole_images(path)
         except Exception:
@@ -87,7 +147,7 @@ def effective_fields(frame_path, fields):
 def _ole_images(path: str):
     out = []
     try:
-        doc = ezdxf.readfile(path)
+        doc = read_frame(path)
     except Exception:
         return out
     for e in doc.modelspace().query("OLE2FRAME"):
@@ -178,7 +238,7 @@ def new_output_doc(frame_path: str | None, stage: str, fields: dict | None = Non
     """Tạo document xuất: nếu có khung tên thì dùng chính file khung (giữ OLE, block chữ ký...)."""
     has_frame = bool(frame_path and os.path.isfile(frame_path))
     if has_frame:
-        doc = ezdxf.readfile(frame_path)
+        doc = read_frame(frame_path)
         setup_doc(doc)
         msp = doc.modelspace()
         blk = doc.blocks.new(BLOCK) if BLOCK not in doc.blocks else doc.blocks.get(BLOCK)
