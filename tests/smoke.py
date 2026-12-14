@@ -209,4 +209,14 @@ assert model.mabv_tail(vals.get, w7) == "201" and not w7
 assert model.mabv_tail({"K7": 201.0}.get) == "201" and model.mabv_tail({"K7": "201A"}.get) == "201A"
 w7 = []
 assert model.mabv_tail({"K7": "nhập tay"}.get, w7) is None and w7 and "K7" in w7[0]
+# K7 là công thức lấy số đầu tên file (giá trị lưu sẵn "nhập tay"): app tính lại theo tên file như Excel
+
+td = tempfile.mkdtemp()
+wb7 = openpyxl.Workbook()
+wb7.active.title = "TONG HOP"
+wb7["TONG HOP"]["K7"] = ('=IFERROR(200+VALUE(LEFT(MID(CELL("filename",$A$1),FIND("[",CELL("filename",$A$1))+1,50),'
+                         'FIND(".",MID(CELL("filename",$A$1),FIND("[",CELL("filename",$A$1))+1,50))-1)),"nhập tay")')
+for nm, want in (("01._D112-34.xlsx", "201"), ("12.D112-34.xlsx", "212"), ("D112-34.xlsx", None)):
+    wb7.save(os.path.join(td, nm))
+    assert model.filename_tail(os.path.join(td, nm)) == want, nm
 print("OK - ma so ban ve")

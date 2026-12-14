@@ -52,7 +52,7 @@ App Windows chạy offline, vẽ nhanh bản vẽ **móng trụ (4 trụ) dùng 
 |---|---|---|---|
 | B4 | Hình thức cột (ĐỠ / NÉO GÓC / NÉO DỪNG / NÉO THẲNG / NÉO HÃM / NÉO GÓC 90). Hướng tuyến: néo hãm như néo góc; néo thẳng như cột đỡ, thêm hướng phân giác; néo góc 90° - 2 mũi tên vuông góc lên (+Y) và sang trái (−X), không phân giác | C4, C5, C6 | Tên cột, tên móng, giai đoạn |
 | J4, J5 | Bê tông móng, bê tông lót | J6 | Mã bản vẽ ghi chú chung |
-| J7 + K7 | Mã số bản vẽ ghi khung tên (vd `2511TNC2.F.NM.C.` + `201`). Số đuôi lấy ở ô đầu tiên trong K7..N7 là số / mã; chữ ghi chú như "nhập tay" bị bỏ qua (có cảnh báo) | | |
+| J7 + K7 | Mã số bản vẽ ghi khung tên (vd `2511TNC2.F.NM.C.` + `201`). Số đuôi lấy ở ô đầu tiên trong K7..N7 là số / mã; chữ ghi chú như "nhập tay" bị bỏ qua (có cảnh báo). K7 là công thức lấy số đầu tên file (`=IFERROR(200+VALUE(LEFT(...CELL("filename")...)),"nhập tay")`): app tính lại theo tên file thật như Excel (vd `01._D112-34.xlsx` -> 201), vì giá trị lưu sẵn trong file có thể là "nhập tay" | | |
 | B9 | Bm = Lm: cạnh bản đế | B10, B11 | Hm: chôn sâu, d: cao trên mặt đất |
 | B12 | Bt: khoảng cách tim trụ | B13, B14 | b1, b2: cạnh cổ móng ở đỉnh / chân (b1 ≤ b2) |
 | B15, B16 | hb: cao bản đế tại gờ cổ móng, hv: cao ở mép | C18, C19 | Hệ số mở mái, mở rộng đáy hố đào |

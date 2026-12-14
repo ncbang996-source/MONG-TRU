@@ -86,7 +86,7 @@ def read_excel(path: str, sheet: str = "TONG HOP") -> tuple[dict, list[str]]:
             v = val(a)
             if v not in (None, ""):
                 mp[k] = str(v).strip()
-        n_ = model.mabv_tail(val, warn)
+        n_ = model.filename_tail(path, sheet) or model.mabv_tail(val, warn)
         if n_ is not None:
             mp["MABV"] = f"{str(val(C_MABV[0]) or '').strip()}{n_}"
         v = val(C_HT)

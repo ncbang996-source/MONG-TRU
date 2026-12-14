@@ -6,6 +6,7 @@ Khối lượng bê tông, lót, đào, đắp, ván khuôn theo công thức sh
 from __future__ import annotations
 
 import math
+import os
 import re
 
 # ô Excel -> thông số (sheet TONG HOP)
@@ -24,6 +25,37 @@ CELLS_STR = {"GD": "C6", "COT": "C4", "TENMONG": "C5", "BTM": "J4", "BTL": "J5",
 CELL_HT = "B4"
 CELLS_MABV = ("J7", "K7")                          # mã số bản vẽ (khung tên) = J7 & số tờ (K7, ...)
 MABV_NUM = ("K7", "L7", "M7", "N7")                # ô có thể chứa số đuôi mã bản vẽ (ô gộp / lệch cột)
+
+
+_FN_TAIL = re.compile(r'(\d+(?:\.\d+)?)\s*\+\s*VALUE\s*\(\s*LEFT\s*\(\s*MID\s*\(\s*CELL\s*\(\s*"filename"', re.I)
+
+
+def filename_tail(path, sheet="TONG HOP", cell="K7"):
+    """Ô số bản vẽ là công thức lấy số đầu tên file (mẫu Excel: =IFERROR(200+VALUE(LEFT(<tên file>, đến dấu
+    "."))), "nhập tay")): Excel tính lại khi mở, nhưng giá trị lưu sẵn trong file có thể cũ ("nhập tay") -> tính lại
+    theo tên file thật. Trả về chuỗi số, hoặc None nếu ô không phải công thức này / tên file không bắt đầu bằng số."""
+    if not str(path).lower().endswith((".xlsx", ".xlsm")):
+        return None
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        try:
+            v = wb[sheet][cell].value
+        finally:
+            wb.close()
+    except Exception:
+        return None
+    f = getattr(v, "text", v)
+    m = _FN_TAIL.search(str(f or "")) if isinstance(f, str) and "CELL" in f.upper() else None
+    if not m:
+        return None
+    name = os.path.basename(path)[:50]
+    head = name[:name.find(".")] if "." in name else name
+    try:
+        n = float(m.group(1)) + float(head.strip())
+    except ValueError:
+        return None
+    return f"{n:g}"
 
 
 def mabv_tail(val, warn=None):
@@ -179,7 +211,7 @@ def read_excel(path: str, sheet: str = "TONG HOP", p: dict | None = None) -> tup
         v = val(a)
         if v not in (None, ""):
             p[k] = str(v).strip()
-    num = mabv_tail(val, warn)
+    num = filename_tail(path, sheet) or mabv_tail(val, warn)
     if num is not None:
         p["MABV"] = f"{str(val(CELLS_MABV[0]) or '').strip()}{num}"
     v = val(CELL_HT)
