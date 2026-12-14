@@ -22,7 +22,27 @@ CELLS_NUM = {
 }
 CELLS_STR = {"GD": "C6", "COT": "C4", "TENMONG": "C5", "BTM": "J4", "BTL": "J5", "CODE": "J6"}
 CELL_HT = "B4"
-CELLS_MABV = ("J7", "K7")                          # mã số bản vẽ (khung tên) = J7 & K7
+CELLS_MABV = ("J7", "K7")                          # mã số bản vẽ (khung tên) = J7 & số tờ (K7, ...)
+MABV_NUM = ("K7", "L7", "M7", "N7")                # ô có thể chứa số đuôi mã bản vẽ (ô gộp / lệch cột)
+
+
+def mabv_tail(val, warn=None):
+    """Số đuôi mã số bản vẽ ở hàng 7: ô đầu tiên trong K7..N7 có số hoặc mã (không dấu cách, không chữ có dấu).
+    Bỏ qua chữ ghi chú như "nhập tay" (mẫu Excel ghi nhắc ở ô bên cạnh ô nhập số)."""
+    skipped = []
+    for a in MABV_NUM:
+        v = val(a)
+        if v in (None, ""):
+            continue
+        if _num(v):
+            return f"{v:g}"
+        s = str(v).strip()
+        if s and not re.search(r"\s", s) and all(ord(ch) < 128 for ch in s):
+            return s
+        skipped.append(f"{a} = \"{s}\"")
+    if skipped and warn is not None:
+        warn.append("Mã số bản vẽ: bỏ qua ô " + ", ".join(skipped) + " (không phải số bản vẽ).")
+    return None
 CELLS_BLN = ("C20", "D20")
 # cốt thép: (khoá, ô) - Ø, bước (mm), số thanh
 CELLS_REBAR = [
@@ -159,10 +179,9 @@ def read_excel(path: str, sheet: str = "TONG HOP", p: dict | None = None) -> tup
         v = val(a)
         if v not in (None, ""):
             p[k] = str(v).strip()
-    mv = [val(a) for a in CELLS_MABV]
-    if mv[1] not in (None, ""):
-        num = f"{mv[1]:g}" if _num(mv[1]) else str(mv[1]).strip()
-        p["MABV"] = f"{str(mv[0] or '').strip()}{num}"
+    num = mabv_tail(val, warn)
+    if num is not None:
+        p["MABV"] = f"{str(val(CELLS_MABV[0]) or '').strip()}{num}"
     v = val(CELL_HT)
     if isinstance(v, str):
         p["HT"] = ht_from_string(v)

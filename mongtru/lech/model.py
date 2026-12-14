@@ -86,10 +86,9 @@ def read_excel(path: str, sheet: str = "TONG HOP") -> tuple[dict, list[str]]:
             v = val(a)
             if v not in (None, ""):
                 mp[k] = str(v).strip()
-        mv = [val(a) for a in C_MABV]
-        if mv[1] not in (None, ""):
-            n_ = f"{mv[1]:g}" if num(mv[1]) else str(mv[1]).strip()
-            mp["MABV"] = f"{str(mv[0] or '').strip()}{n_}"
+        n_ = model.mabv_tail(val, warn)
+        if n_ is not None:
+            mp["MABV"] = f"{str(val(C_MABV[0]) or '').strip()}{n_}"
         v = val(C_HT)
         if isinstance(v, str):
             mp["HT"] = model.ht_from_string(v)

@@ -201,3 +201,12 @@ ph = dict(pr, ROCK=9.0)                                                         
 assert model.vol_dao(ph) == 0 and abs(model.vol_pha(ph) - 4 * 4.6 ** 2 * 3.3) < 1e-9
 assert model.validate(dict(pr, ROCK=-1.0))
 print("OK - pha da")
+
+# mã số bản vẽ hàng 7: J7 + số ở K7; bỏ chữ ghi chú ("nhập tay") ở ô bên cạnh, lấy số ở ô kế tiếp
+vals = {"J7": "2608TK68.F.DD.C.", "K7": "nhập tay", "L7": 201.0}
+w7 = []
+assert model.mabv_tail(vals.get, w7) == "201" and not w7
+assert model.mabv_tail({"K7": 201.0}.get) == "201" and model.mabv_tail({"K7": "201A"}.get) == "201A"
+w7 = []
+assert model.mabv_tail({"K7": "nhập tay"}.get, w7) is None and w7 and "K7" in w7[0]
+print("OK - ma so ban ve")
