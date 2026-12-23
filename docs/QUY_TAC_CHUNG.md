@@ -183,7 +183,7 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
     | Đối tượng | Trong DXF |
     |---|---|
     | Chân móng | block `BLN` tại tim cụm bu lông neo từng chân (4 block) |
-    | Tim trụ (tim móng) | block `TIM TRU`, gốc (0,0), hình bên trong (POINT, vòng tròn) ở toạ độ thật, chèn tại 0,0 |
+    | Tim trụ (tim móng) | block `TIM TRU`, gốc (0,0), hình bên trong (POINT, vòng tròn) ở toạ độ thật, chèn tại 0,0. **Tim móng mọi file đặt cố định tại (−40; 148,5)** (`plan11.TIM_X`, `TIM_Y`) để định nghĩa block giống hệt nhau: copy nhiều móng sang 1 bản vẽ không bị tim nhảy (AutoCAD giữ định nghĩa block cùng tên đã có trong bản vẽ đích) |
     | Bản đế | polyline kín layer `MAIN` (ô vuông lớn nhất quanh mỗi chân) |
     | Bê tông lót | polyline kín layer `THIN` |
     | Mã cột | chữ layer `COT`, nguyên mã |

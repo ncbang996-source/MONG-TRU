@@ -119,4 +119,22 @@ for nm, data in (("4tru", p), ("2loai", mp), ("2loai_tru2", mp2)):
             ty = next(t_ for t_ in data["TYPES"] if k in t_["POS"])
             assert abs((pad[2] - pad[0]) - ty["B"]) < 1e-9 and iq[f"M{k}"][1].endswith(" - " + ty["NAME"]), (k, ty["NAME"])
     print(f"  {nm}: TEN TRU M1..M4 khớp IFC " + ", ".join(f"M{k}={iq[f'M{k}'][1].split(' - ')[-1]}" for k in range(1, 5)))
+# block TIM TRU của mọi file giống hệt nhau (tim cố định plan11.TIM_X, TIM_Y): copy nhiều móng sang 1 bản vẽ không
+# bị tim nhảy (AutoCAD giữ định nghĩa block cùng tên đã có trong bản vẽ đích)
+from mongtru import batch as _b, plan11 as _p  # noqa: E402
+sig = set()
+for f_ in ("D112-30.xls", "N112-30(60).xls", "N112-52(60) - 3T-1T.xls"):
+    d_ = _b.load(os.path.join(ROOT, "samples", f_))[0]
+    doc_ = _b.build(d_).doc
+    blk = doc_.blocks.get("TIM TRU")
+    pts = [tuple(round(v, 9) for v in e.dxf.location) for e in blk.query("POINT")]
+    assert pts == [(_p.TIM_X, _p.TIM_Y, 0.0)], (f_, pts)
+    sig.add(tuple(sorted((e.dxftype(), tuple(round(v, 6) for v in (e.dxf.center if e.dxftype() == "CIRCLE" else
+                                                                  e.dxf.location if e.dxftype() == "POINT" else (0, 0, 0))))
+                         for e in blk)))
+    ins = [e for e in doc_.modelspace().query("INSERT") if e.dxf.name == "TIM TRU"]
+    assert len(ins) == 1 and tuple(ins[0].dxf.insert) == (0.0, 0.0, 0.0)
+    bln = [e.dxf.insert for e in doc_.modelspace().query("INSERT") if e.dxf.name == "BLN"]
+    assert abs(sum(p_.x for p_ in bln) / 4 - _p.TIM_X) < 1e-9 and abs(sum(p_.y for p_ in bln) / 4 - _p.TIM_Y) < 1e-9
+assert len(sig) == 1, sig
 print("OK - mat bang 1:1 theo quy uoc")

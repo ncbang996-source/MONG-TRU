@@ -60,3 +60,6 @@ nhánh này; lấy lại đúng mã nguồn lúc đó: `git checkout ban-on-dinh
 ## Phiên bản 1.2.0 (người dùng yêu cầu)
 - Chỉ làm lại giao diện (`mongtru/uikit.py`, phần dựng giao diện trong `app.py`) và số phiên bản; logic tính, khối
   lượng, bản vẽ không đổi (`tests/regression.py` = 0 chỗ khác).
+
+## Mặt bằng 1:1: tim cố định (người dùng chọn) - không đổi mẫu golden
+- Tim móng mặt bằng 1:1 trong DXF đặt cố định tại (−40; 148,5) mọi file (trước: mép phải tại x = −10, tim lệch theo cỡ móng). Block `TIM TRU` giữ quy ước (gốc 0,0, hình ở toạ độ thật, chèn tại 0,0) nhưng giống hệt nhau giữa các file -> copy nhiều móng sang 1 bản vẽ không bị tim nhảy. Các tờ in không đổi (`tests/regression.py` = 0).

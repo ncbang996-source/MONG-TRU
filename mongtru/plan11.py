@@ -39,15 +39,21 @@ def piers(data):
     return [(q, g, model.type_name(data)) for q in (1, 2, 3, 4)]
 
 
-def draw(doc, data, xr=-10.0, ym=148.5):
-    """Vẽ mặt bằng 1:1 (m) vào modelspace: mép phải tại x = xr, tim móng ở cao y = ym (bên trái tờ 1).
+# Tim móng của mặt bằng 1:1 đặt CỐ ĐỊNH tại (TIM_X, TIM_Y) trong mọi file DXF: block TIM TRU (gốc 0,0, hình ở toạ độ
+# thật, chèn tại 0,0) của mọi file giống hệt nhau -> copy nhiều móng sang cùng 1 bản vẽ không bị tim nhảy (AutoCAD giữ
+# định nghĩa block TIM TRU đã có trong bản vẽ đích). Bên trái tờ 1, đủ chỗ cho móng rộng tới ~30 m.
+TIM_X, TIM_Y = -40.0, 148.5
+
+
+def draw(doc, data, xc=TIM_X, ym=TIM_Y):
+    """Vẽ mặt bằng 1:1 (m) vào modelspace: tim móng tại (xc, ym) - cố định, bên trái tờ 1.
     Trả về (ox, oy) - toạ độ tim móng."""
     msp = doc.modelspace()
     dn = _dimstyle(doc)
     ps = piers(data)
     ext = max((g.bt + g.tp) / 2 + g.Bh + model.ML for _, g, _ in ps)
     e = ext + 0.6
-    ox, oy = xr - e, ym
+    ox, oy = xc, ym
     A = lambda x, y: (ox + x, oy + y)
     # quy ước trao đổi với phần mềm khác: block BLN (4 chân móng), block TIM TRU, layer MAIN / THIN / COT / MONG
     for nm, col in (("THIN", 8), ("COT", 2), ("MONG", 3), ("TEN TRU", 4)):
