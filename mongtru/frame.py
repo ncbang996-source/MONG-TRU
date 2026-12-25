@@ -67,7 +67,11 @@ def read_frame(path):
     - khung nằm trong 1 block chèn ở modelspace (tỉ lệ 1, không xoay, không thuộc tính): đưa nội dung block ra
       modelspace để app điền / thay chữ (TL, TỜ, giai đoạn...) như khung thường;
     - khung đặt ở toạ độ thực (vd 524221, 1847902 - vẽ trong bản đồ / bản vẽ tổng): dời góc dưới trái mép giấy về
-      (0, 0) (khung chỉ có đường viền: viền tại (20, 10))."""
+      (0, 0) (khung chỉ có đường viền: viền tại (20, 10)).
+    Nạp font Roboto kèm chương trình TRƯỚC khi đọc / đo khung: _normalize đo khung (bbox) làm ezdxf tra font của
+    chữ; nếu chưa nạp, máy không cài Roboto Condensed thì ezdxf nhớ luôn font thay thế -> mọi phép đo bề rộng chữ
+    sau đó sai (cad.txtw, export._write_text: chữ PDF to sai ~20%, tên người ký tràn ô khung tên)."""
+    cad.init_fonts()
     doc = ezdxf.readfile(path)
     _normalize(doc)
     return doc

@@ -234,7 +234,9 @@ def pier_section(c: Ctx, g: Geo, co: Callouts, cx, ytop):
     # chỉ vào chấm tròn (thanh lưới thấy mặt cắt) của 2 lớp trên cùng, thanh thứ 2 từ phải
     xd = v.x(tc - hl + (nd - 1) * 2 * hl / nd)
     tg = [(xd, v.y(z) - 0.35 - rl - 0.3) for z in zl[:2]]
-    co(tg, xp,
+    # song ngữ: dòng "REBAR MESH" rộng hơn, canh phải theo vòng số -> lùi tag sang phải để không đè số "1" của ký
+    # hiệu mặt cắt 1-1 bên phải đầu cổ móng
+    co(tg, xp + (2.5 if c.bi else 0.0),
        v.y(z1) + 2.0, 1, 8,
        T_MESH, phi(p["RL_D"], p["RL_S"]), tick=False)
     # ký hiệu mặt cắt 1-1 trên cổ móng

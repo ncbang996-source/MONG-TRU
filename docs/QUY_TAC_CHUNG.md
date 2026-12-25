@@ -252,6 +252,9 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
 ### 5.1 Ảnh xem trước
 - `tools/render_preview.py` hoặc `export.pdf_bytes` → PyMuPDF `get_pixmap(dpi=300, clip=...)`.
 - Kiểm chồng chữ, nét thừa, khoảng cách tag: thử móng mẫu + móng lớn / nhỏ / bất thường.
+- `tests/smoke_layout.py` (chạy trong CI): dựng PDF nhiều trường hợp (giai đoạn, loại cột, móng 2 loại, song ngữ) với
+  khung KT-A3, đọc chữ thật trong PDF và báo: chữ khung tên "Phạm Văn Tin" khác 7,97 pt (chữ cao 2 mm), chữ chồng
+  nhau (> 0,25 mm cả 2 phương), chữ ra ngoài khung (20..410 x 10..287 mm).
 
 ### 5.2 So hai cách vẽ
 - Ghép 2 ảnh: kênh đỏ = bản cũ, kênh xanh = bản mới. Viền màu là chỗ lệch.
@@ -278,6 +281,10 @@ phiên làm việc mới, đưa đường dẫn 2 file này kèm repo `MONG-TRU`
 ---
 
 ## 7. Lỗi đã gặp - tránh lặp lại
+- **Đo chữ trước khi nạp font kèm chương trình:** `frame.read_frame` đo khung (bbox) trước `cad.init_fonts()` -> máy
+  không cài Roboto Condensed thì ezdxf nhớ luôn font thay thế, mọi phép đo bề rộng chữ sau đó sai (chữ PDF to sai
+  ~20 %, tên người ký tràn ô). Mọi chỗ đọc / đo DXF phải gọi `cad.init_fonts()` trước; `tests/smoke_layout.py`
+  kiểm cỡ chữ khung tên.
 - **Sửa nửa vời:** đã "sửa" logo bằng một tuỳ chọn phải bấm tay, người dùng tưởng đã xong. Lỗi do dữ liệu đầu vào
   (khung mất ảnh) thì phải **tự xử lý mặc định**, tuỳ chọn chỉ để thay đổi.
 - **Đổi quy tắc hình vẽ phải đổi cả khối lượng:** dời thanh chống trên hình làm L1 trong bảng sai. Vị trí thanh phải
